@@ -525,6 +525,36 @@
     return d === 0 || d === 6;
   }
 
+  // ===== Precios por tipo de día: festivo > fin de semana > normal =====
+  function fechaISOLocal(f){
+    const y = f.getFullYear(), m = String(f.getMonth()+1).padStart(2,'0'), d = String(f.getDate()).padStart(2,'0');
+    return `${y}-${m}-${d}`;
+  }
+  function tipoDiaWeb(f){
+    const a = window.ZENDA_ATTR || {};
+    if(Array.isArray(a.festivos) && a.festivos.includes(fechaISOLocal(f))) return 'festivo';
+    const d = f.getDay();
+    return (d === 0 || d === 6) ? 'fin_semana' : 'normal';
+  }
+  function precioHoraDia(f){
+    const a = window.ZENDA_ATTR || {}, b = window.ZENDA_BOAT || {};
+    const tipo = tipoDiaWeb(f);
+    if(tipo === 'festivo' && a.precio_festivo) return a.precio_festivo;
+    if((tipo === 'festivo' || tipo === 'fin_semana') && a.precio_fin_semana) return a.precio_fin_semana;
+    return b.precio_base;
+  }
+  function precioPaqueteDia(p, f){
+    const tipo = tipoDiaWeb(f);
+    if(tipo === 'festivo' && p.precio_festivo) return p.precio_festivo;
+    if((tipo === 'festivo' || tipo === 'fin_semana') && p.precio_fin_semana) return p.precio_fin_semana;
+    return p.precio;
+  }
+  function paqueteElegido(){
+    const a = window.ZENDA_ATTR || {};
+    if(bookingState.opcion === 'hora' || !Array.isArray(a.paquetes)) return null;
+    return a.paquetes[bookingState.opcion] || null;
+  }
+
   async function cargar(){
     aplicarTraduccionesEstaticas();
     const slug = getSlugFromPath();
@@ -617,13 +647,38 @@
       ? t('capitanIncluido', a.tarifa_capitan)
       : t('capitanNoIncluido');
 
-    const precioHoy = (esFinDeSemana() && a.precio_fin_semana) ? a.precio_fin_semana : b.precio_base;
+    const precioHoy = precioHoraDia(new Date());
     document.getElementById('price-big').innerHTML = `$${precioHoy}<span> /${currentLang === 'es' ? 'hora' : 'hour'}</span>`;
     if(a.precio_fin_semana){
       document.getElementById('price-weekend').style.display = 'block';
       document.getElementById('price-weekend').textContent = t('finSemana', a.precio_fin_semana);
     }
     document.getElementById('min-hours').textContent = t('minHoras', a.min_horas || 4);
+
+    const es = currentLang === 'es';
+    let listaEl = document.getElementById('paquetes-lista');
+    if(!listaEl){
+      listaEl = document.createElement('div');
+      listaEl.id = 'paquetes-lista';
+      listaEl.style.cssText = 'margin-top:14px; text-align:center; font-size:13px; line-height:1.7;';
+      document.getElementById('min-hours').insertAdjacentElement('afterend', listaEl);
+    }
+    if(Array.isArray(a.paquetes) && a.paquetes.length){
+      listaEl.innerHTML = '<div style="color:var(--muted); font-weight:700; margin-bottom:4px;">' + (es ? 'Paquetes' : 'Packages') + '</div>' +
+        a.paquetes.map(p => {
+          const extra = [];
+          if(p.precio_fin_semana) extra.push((es ? 'fin de semana' : 'weekend') + ' $' + p.precio_fin_semana);
+          if(p.precio_festivo) extra.push((es ? 'festivo' : 'holiday') + ' $' + p.precio_festivo);
+          return '<div><b>' + p.horas + (es ? ' horas' : ' hours') + '</b> · $' + p.precio + (extra.length ? ' <span style="color:var(--gold); font-size:12px;">(' + extra.join(' · ') + ')</span>' : '') + '</div>';
+        }).join('');
+    } else {
+      listaEl.innerHTML = '';
+    }
+    if(a.precio_festivo){
+      const pw = document.getElementById('price-weekend');
+      pw.style.display = 'block';
+      pw.textContent = (a.precio_fin_semana ? t('finSemana', a.precio_fin_semana) + ' · ' : '') + (es ? 'Festivos: $' + a.precio_festivo + '/hora' : 'Holidays: $' + a.precio_festivo + '/hour');
+    }
 
     if(a.deposito){
       document.getElementById('deposit-box').style.display = 'block';
@@ -656,6 +711,7 @@
     fecha: null,
     horario: null, // 'manana' | 'tarde'
     horas: 4,
+    opcion: 'hora', // 'hora' o índice de paquete
     ocupados: [],
     nombre: '',
     telefono: '',
@@ -688,16 +744,16 @@
     const a = window.ZENDA_ATTR;
     const b = window.ZENDA_BOAT;
     if(!bookingState.fecha) return 0;
-    const dia = bookingState.fecha.getDay();
-    const esFin = dia === 0 || dia === 6;
-    const precioHora = (esFin && a.precio_fin_semana) ? a.precio_fin_semana : b.precio_base;
-    return precioHora * bookingState.horas;
+    const p = paqueteElegido();
+    if(p) return precioPaqueteDia(p, bookingState.fecha);
+    return precioHoraDia(bookingState.fecha) * bookingState.horas;
   }
 
   function abrirModalReserva(){
     bookingState.fecha = null;
     bookingState.horario = null;
     bookingState.horas = window.ZENDA_ATTR.min_horas || 4;
+    bookingState.opcion = 'hora';
     bookingState.mes = new Date();
     document.getElementById('modal-overlay').classList.add('open');
     renderModalForm();
@@ -792,11 +848,20 @@
         <button class="slot-btn" id="slot-tarde" onclick="elegirSlot('tarde')">${t('tarde')}<br><span style="font-size:11px;opacity:0.7;">2:00 PM</span></button>
       </div>
 
+      ${(Array.isArray(window.ZENDA_ATTR.paquetes) && window.ZENDA_ATTR.paquetes.length) ? `
+      <div class="field-label">${currentLang === 'es' ? 'Opción' : 'Option'}</div>
+      <div class="slot-row" id="opciones-row" style="flex-wrap:wrap;">
+        <button class="slot-btn active" id="opcion-hora" onclick="elegirOpcion('hora')">${currentLang === 'es' ? 'Por hora' : 'Hourly'}</button>
+        ${window.ZENDA_ATTR.paquetes.map((p, i) => `<button class="slot-btn" id="opcion-${i}" onclick="elegirOpcion(${i})">${currentLang === 'es' ? 'Paquete' : 'Package'} ${p.horas} h</button>`).join('')}
+      </div>` : ''}
+
+      <div id="bloque-horas">
       <div class="field-label">${t('cantidadHoras', window.ZENDA_ATTR.min_horas || 4)}</div>
       <div class="hours-row">
         <button class="hours-btn" onclick="cambiarHoras(-1)">−</button>
         <div class="hours-num" id="horas-num">${bookingState.horas}</div>
         <button class="hours-btn" onclick="cambiarHoras(1)">+</button>
+      </div>
       </div>
 
       <div class="field-label">${t('tuNombre')}</div>
@@ -870,6 +935,21 @@
     actualizarResumen();
   }
 
+  function elegirOpcion(op){
+    bookingState.opcion = op;
+    const a = window.ZENDA_ATTR;
+    document.getElementById('opcion-hora').classList.toggle('active', op === 'hora');
+    (a.paquetes || []).forEach((_, i) => {
+      const el = document.getElementById('opcion-' + i);
+      if(el) el.classList.toggle('active', op === i);
+    });
+    const p = paqueteElegido();
+    document.getElementById('bloque-horas').style.display = p ? 'none' : 'block';
+    bookingState.horas = p ? p.horas : (a.min_horas || 4);
+    document.getElementById('horas-num').textContent = bookingState.horas;
+    actualizarResumen();
+  }
+
   function cambiarHoras(delta){
     const min = window.ZENDA_ATTR.min_horas || 4;
     bookingState.horas = Math.max(min, bookingState.horas + delta);
@@ -882,7 +962,11 @@
     document.getElementById('precio-total').textContent = `$${total.toFixed(2)}`;
     if(bookingState.fecha){
       const fechaStr = bookingState.fecha.toLocaleDateString(t('locale'), {weekday:'long', month:'long', day:'numeric'});
-      document.getElementById('precio-detalle').textContent = t('horasTexto', bookingState.horas, fechaStr);
+      const pk = paqueteElegido();
+      const tipoTxt = tipoDiaWeb(bookingState.fecha) === 'festivo' ? (currentLang === 'es' ? ' · festivo' : ' · holiday') : '';
+      document.getElementById('precio-detalle').textContent = (pk
+        ? (currentLang === 'es' ? `Paquete ${pk.horas} horas · ${fechaStr}` : `${pk.horas}-hour package · ${fechaStr}`)
+        : t('horasTexto', bookingState.horas, fechaStr)) + tipoTxt;
     } else {
       document.getElementById('precio-detalle').textContent = t('eligeFechaHorario');
     }
@@ -924,7 +1008,7 @@
           status: 'Pendiente',
           direccion_o_marina: window.ZENDA_ATTR.marina || '',
           precio_total: total,
-          notas: `${bookingState.horas} horas · Reserva desde la web`,
+          notas: `${paqueteElegido() ? 'Paquete ' + bookingState.horas + ' horas' : bookingState.horas + ' horas'}${tipoDiaWeb(bookingState.fecha) === 'festivo' ? ' (festivo)' : ''} · Reserva desde la web`,
           guest_name: bookingState.nombre,
           guest_phone: bookingState.telefono,
           guest_email: bookingState.email
