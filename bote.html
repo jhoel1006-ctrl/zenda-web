@@ -1043,11 +1043,12 @@
         const conductores = await api(`conductors?id=eq.${window.ZENDA_BOAT.provider_id}&select=push_token`);
         const pushToken = conductores && conductores[0] && conductores[0].push_token;
         if(pushToken){
-          await fetch('https://exp.host/--/api/v2/push/send', {
+          await fetch('/.netlify/functions/send-push', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({
               to: pushToken,
+              sound: 'default',
               title: 'Nueva Reserva de Yate (Web)',
               body: `${window.ZENDA_NOMBRE_BOTE} · ${bookingState.horas} horas · $${total.toFixed(2)} · ${bookingState.nombre}`
             })
