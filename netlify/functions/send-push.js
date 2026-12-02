@@ -1,7 +1,6 @@
 // netlify/functions/send-push.js
 // Recibe una solicitud de push desde nuestras propias páginas (mismo dominio,
 // sin problema de CORS) y la reenvía al servicio de Expo desde el servidor.
-// El navegador NUNCA llama a exp.host directamente — por eso fallaba antes.
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
@@ -21,6 +20,7 @@ exports.handler = async (event) => {
     });
 
     const data = await res.text();
+    console.log('EXPO status:', res.status, 'respuesta:', data, 'token:', String(payload.to || '').slice(0, 22));
 
     return {
       statusCode: res.status,
@@ -28,6 +28,7 @@ exports.handler = async (event) => {
       body: data
     };
   } catch (e) {
+    console.log('EXPO error:', e && e.message);
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
