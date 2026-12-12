@@ -5,7 +5,7 @@
 // nunca en el navegador ni en la app.
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const SUPABASE_URL = 'https://bwbytdevgxywwzglyiri.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
 exports.handler = async (event) => {
@@ -27,7 +27,7 @@ exports.handler = async (event) => {
     params.append('metadata[conductor_id]', conductor_id);
     // Cuando el proveedor termine (o cierre la ventana), Stripe lo puede
     // regresar a esta pantalla de tu app vía deep link.
-    params.append('return_url', 'https://zendaapp.app/');
+    params.append('return_url', (process.env.URL || 'https://zendaapp.app') + '/');
 
     const res = await fetch('https://api.stripe.com/v1/identity/verification_sessions', {
       method: 'POST',
@@ -45,7 +45,7 @@ exports.handler = async (event) => {
 
     // Guarda el id de la sesión en el proveedor, para poder relacionarlo
     // cuando llegue la confirmación por webhook más adelante.
-    if (SERVICE_KEY) {
+    if (SERVICE_KEY && SUPABASE_URL) {
       await fetch(`${SUPABASE_URL}/rest/v1/conductors?id=eq.${encodeURIComponent(conductor_id)}`, {
         method: 'PATCH',
         headers: {

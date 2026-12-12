@@ -4,21 +4,26 @@
 // y devuelve el HTML completo. El resto de la página (calendario,
 // reserva, etc.) sigue funcionando igual, con el JS del lado del cliente.
 
-const SUPABASE_URL = 'https://bwbytdevgxywwzglyiri.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ePnGY7Nr8fXx02Zmhy-nuw_rMfJN1GO';
-const SITE_URL = 'https://zendaapp.app';
+// URL y llave pública vienen de Netlify (producción o pruebas según el contexto).
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 // Sube una imagen genérica de Zenda (1200x630px recomendado) a la raíz del sitio
 // con este nombre exacto, para cuando un bote no tenga fotos cargadas todavía.
-const FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
 
 exports.handler = async (event) => {
+  // La plantilla se pide al MISMO despliegue que recibió la visita (producción o vista previa).
+  let ORIGEN = process.env.URL || 'https://zendaapp.app';
+  try { if (event.rawUrl) ORIGEN = new URL(event.rawUrl).origin; } catch (e) {}
+  // Links públicos (Open Graph): el dominio principal del sitio.
+  const SITE_URL = process.env.URL || ORIGEN;
+  const FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
   const slug = event.queryStringParameters && event.queryStringParameters.slug;
 
   // El HTML base (bote.html) no se toca ni se duplica: se lee tal cual está publicado.
-  const templateRes = await fetch(`${SITE_URL}/bote.html`);
+  const templateRes = await fetch(`${ORIGEN}/bote.html`);
   let html = await templateRes.text();
 
-  if (!slug) {
+  if (!slug || !SUPABASE_URL || !SUPABASE_KEY) {
     return respond(html);
   }
 

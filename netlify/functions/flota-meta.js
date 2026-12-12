@@ -3,19 +3,24 @@
 // meta tags Open Graph/Twitter con nombre de la empresa, logo y cantidad
 // de yates disponibles, y devuelve el HTML completo.
 
-const SUPABASE_URL = 'https://bwbytdevgxywwzglyiri.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ePnGY7Nr8fXx02Zmhy-nuw_rMfJN1GO';
-const SITE_URL = 'https://zendaapp.app';
+// URL y llave pública vienen de Netlify (producción o pruebas según el contexto).
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 // Misma imagen genérica que en bote-meta.js — súbela una sola vez a la raíz del sitio.
-const FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
 
 exports.handler = async (event) => {
+  // La plantilla se pide al MISMO despliegue que recibió la visita (producción o vista previa).
+  let ORIGEN = process.env.URL || 'https://zendaapp.app';
+  try { if (event.rawUrl) ORIGEN = new URL(event.rawUrl).origin; } catch (e) {}
+  // Links públicos (Open Graph): el dominio principal del sitio.
+  const SITE_URL = process.env.URL || ORIGEN;
+  const FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
   const slug = event.queryStringParameters && event.queryStringParameters.slug;
 
-  const templateRes = await fetch(`${SITE_URL}/flota.html`);
+  const templateRes = await fetch(`${ORIGEN}/flota.html`);
   let html = await templateRes.text();
 
-  if (!slug) {
+  if (!slug || !SUPABASE_URL || !SUPABASE_KEY) {
     return respond(html);
   }
 
