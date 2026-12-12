@@ -299,8 +299,13 @@
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://bwbytdevgxywwzglyiri.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_ePnGY7Nr8fXx02Zmhy-nuw_rMfJN1GO';
+  // URL y llave pública: las entrega Netlify según el despliegue
+  // (producción en zendaapp.app, Supabase de pruebas en las vistas previas).
+  let SUPABASE_URL = '';
+  let SUPABASE_KEY = '';
+  const CONFIG_LISTA = fetch('/.netlify/functions/public-config')
+    .then(function(r){ if(!r.ok) throw new Error('config'); return r.json(); })
+    .then(function(c){ SUPABASE_URL = c.supabaseUrl; SUPABASE_KEY = c.publishableKey; });
 
   const T = {
     es: {
@@ -500,6 +505,7 @@
   }
 
   async function api(path){
+    await CONFIG_LISTA;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
     });
@@ -662,8 +668,8 @@
       // El teléfono del proveedor se busca en paralelo, sin bloquear la vista;
       // el botón de WhatsApp se activa apenas llegue la respuesta.
       const btnWa = document.getElementById('btn-wa');
-      api(`conductors?id=eq.${b.provider_id}&select=phone,full_name`).then(conductores => {
-        const conductorPhone = conductores && conductores[0] && conductores[0].phone;
+      fetch(`/.netlify/functions/get-provider-contact?provider_id=${encodeURIComponent(b.provider_id || '')}`).then(r => r.json()).then(contacto => {
+        const conductorPhone = contacto && contacto.phone;
         window.ZENDA_CONDUCTOR_PHONE = conductorPhone || null;
         actualizarBotonWhatsapp();
       }).catch(() => {
@@ -784,8 +790,13 @@
   }
 
   async function cargarOcupados(){
-    const data = await api(`service_bookings?service_id=eq.${window.ZENDA_BOAT.id}&status=in.(Pendiente,Confirmado,Bloqueado)&select=fecha_hora`);
-    bookingState.ocupados = data || [];
+    try{
+      const res = await fetch(`/.netlify/functions/availability?service_ids=${window.ZENDA_BOAT.id}`);
+      const data = await res.json();
+      bookingState.ocupados = Array.isArray(data) ? data : [];
+    }catch(e){
+      bookingState.ocupados = [];
+    }
   }
 
   function calcularPrecioWeb(){
@@ -1020,7 +1031,11 @@
     }
   }
 
-  async function buscarOCrearCliente(companyId, nombre, telefono, email){     try{       const clientes = await api(`clients?company_id=eq.${companyId}&select=id,email,phone`);       const emailNorm = (email || '').trim().toLowerCase();       const telDigits = (telefono || '').replace(/[^0-9]/g, '');       const matchEmail = emailNorm ? clientes.find(c => (c.email || '').trim().toLowerCase() === emailNorm) : null;       const matchPhone = telDigits ? clientes.find(c => (c.phone || '').replace(/[^0-9]/g, '') === telDigits) : null;        if(matchEmail) return matchEmail.id;       if(matchPhone) return matchPhone.id;        const nuevo = await fetch(`${SUPABASE_URL}/rest/v1/clients`, {         method: 'POST',         headers: {           'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`,           'Content-Type': 'application/json', 'Prefer': 'return=representation'         },         body: JSON.stringify({ company_id: companyId, full_name: nombre, phone: telefono, email: email })       });       const data = await nuevo.json();       return (data && data[0]) ? data[0].id : null;     }catch(e){ return null; }   }    async function confirmarReservaWeb(){
+  function escapeHtmlZ(str){
+    return String(str || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+  }
+
+  async function confirmarReservaWeb(){
     bookingState.nombre = document.getElementById('input-nombre').value.trim();
     bookingState.telefono = document.getElementById('input-telefono').value.trim();
     bookingState.email = document.getElementById('input-email').value.trim();
@@ -1041,45 +1056,36 @@
       const fechaCompleta = new Date(bookingState.fecha);
       fechaCompleta.setHours(bookingState.horario === 'manana' ? 9 : 14, 0, 0, 0);
       const total = calcularPrecioWeb();
-      const companyId = window.ZENDA_BOAT.company_id || null;
-      const clientId = companyId ? await buscarOCrearCliente(companyId, bookingState.nombre, bookingState.telefono, bookingState.email) : null;
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/service_bookings`, {
+      const res = await fetch('/.netlify/functions/create-booking', {
         method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json', 'Prefer': 'return=representation'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           service_id: window.ZENDA_BOAT.id,
-          client_id: clientId,
           fecha_hora: fechaCompleta.toISOString(),
-          status: 'Pendiente',
-          direccion_o_marina: window.ZENDA_ATTR.marina || '',
           precio_total: total,
           notas: `${paqueteElegido() ? 'Paquete ' + bookingState.horas + ' horas' : bookingState.horas + ' horas'}${tipoDiaWeb(bookingState.fecha) === 'festivo' ? ' (festivo)' : ''} · Reserva desde la web`,
-          guest_name: bookingState.nombre,
-          guest_phone: bookingState.telefono,
-          guest_email: bookingState.email
+          nombre: bookingState.nombre,
+          telefono: bookingState.telefono,
+          email: bookingState.email
         })
       });
-      if(!res.ok) throw new Error('No se pudo crear la reserva');
-
-      try{
-        const conductores = await api(`conductors?id=eq.${window.ZENDA_BOAT.provider_id}&select=push_token`);
-        const pushToken = conductores && conductores[0] && conductores[0].push_token;
-        if(pushToken){
-          await fetch('/.netlify/functions/send-push', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({
-              to: pushToken,
-              sound: 'default',
-              title: 'Nueva Reserva de Yate (Web)',
-              body: `${window.ZENDA_NOMBRE_BOTE} · ${bookingState.horas} horas · $${total.toFixed(2)} · ${bookingState.nombre}`
-            })
-          });
+      if(!res.ok){
+        let msg = '';
+        try{ const j = await res.json(); msg = (j && j.error) || ''; }catch(_){}
+        if(res.status === 409){
+          await cargarOcupados();
+          bookingState.fecha = null;
+          renderCalendarWeb();
+          actualizarResumen();
+          msg = currentLang === 'es' ? 'Ese horario se acaba de ocupar. Elige otro.' : 'That time was just taken. Please choose another.';
+        } else if(currentLang !== 'es' || !msg){
+          msg = t('errGenerico');
         }
-      }catch(e){}
+        errBox.innerHTML = '<div class="form-error">' + escapeHtmlZ(msg) + '</div>';
+        btn.disabled = false;
+        btn.textContent = t('confirmarReserva');
+        return;
+      }
 
       mostrarConfirmacion(total);
     }catch(e){
