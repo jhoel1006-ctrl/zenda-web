@@ -33,6 +33,9 @@ const json = (statusCode, body) => ({
 });
 
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Lista de ZIP del negocio ("33126, 33165"). Vacía = atiende cualquier código postal.
+const zipsDe = (t) => String(t || '').split(/[\s,;]+/).map(z => z.trim()).filter(z => /^\d{5}$/.test(z));
+const zipDeDireccion = (dir) => { const m = String(dir || '').match(/\((\d{5})\)\s*$/); return m ? m[1] : ''; };
 
 async function sb(path, opts = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -139,6 +142,21 @@ exports.handler = async (event) => {
 
     const attrs = s.atributos_json || {};
     const esYate = s.type === 'yacht';
+
+    // Car Wash: el servidor vuelve a comprobar la cobertura con la configuración guardada del negocio.
+    let direccionFinal = direccion;
+    if (s.type === 'carwash') {
+      const zip = texto(d.zip, 10) || zipDeDireccion(direccion);
+      if (!/^\d{5}$/.test(zip)) return json(400, { error: 'Falta un código postal de 5 números' });
+      const comp = s.company_id ? await sb(`companies?id=eq.${s.company_id}&select=carwash_zipcodes`) : [];
+      const permitidos = zipsDe(comp && comp[0] && comp[0].carwash_zipcodes);
+      if (permitidos.length > 0 && !permitidos.includes(zip)) {
+        console.log('zip-fuera', JSON.stringify({ service_id: s.id, zip }));
+        return json(422, { error: 'Por ahora no atendemos en este código postal' });
+      }
+      // La dirección guardada siempre termina con el ZIP validado.
+      direccionFinal = direccion.replace(/\s*\(\d{5}\)\s*$/, '') + ' (' + zip + ')';
+    }
     const clientId = esYate && s.company_id ? await buscarOCrearCliente(s.company_id, nombre, telefono, email) : null;
 
     const fila = {
@@ -146,7 +164,7 @@ exports.handler = async (event) => {
       client_id: clientId,
       fecha_hora: fechaIso,
       status: 'Pendiente',
-      direccion_o_marina: esYate ? (attrs.marina || '') : direccion,
+      direccion_o_marina: esYate ? (attrs.marina || '') : direccionFinal,
       precio_total: precio,
       notas,
       guest_name: nombre,
