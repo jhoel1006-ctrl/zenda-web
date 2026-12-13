@@ -33,6 +33,16 @@
 
   main{max-width:1100px; margin:0 auto; padding:2vw 6vw 8vw;}
 
+  .zip-gate{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px; margin-top:10px;}
+  .zip-gate h3{font-size:18px; margin-bottom:6px;}
+  .zip-gate p{color:var(--muted); font-size:14px; margin-bottom:14px;}
+  .zip-row{display:flex; gap:10px;}
+  .zip-row .text-input{flex:1; font-size:18px; letter-spacing:2px;}
+  .zip-btn{background:var(--cyan); color:#04121A; border:none; border-radius:10px; padding:0 18px; font-weight:800; font-family:'Manrope'; font-size:15px; cursor:pointer;}
+  .zip-msg{margin-top:12px; font-size:14px; font-weight:700;}
+  .zip-msg.fuera{color:#FF6B5B;} .zip-msg.ok{color:var(--cyan);}
+  .zip-ok{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin-top:10px; font-size:14px;}
+  .zip-ok button{background:none; border:none; color:var(--cyan); font-weight:700; cursor:pointer; font-family:'Manrope'; font-size:14px;}
   .cat-select{margin-top:10px;}
   .cat-select h3{font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:12px;}
   .cat-grid{display:flex; flex-wrap:wrap; gap:10px;}
@@ -148,6 +158,20 @@
   <div id="error" class="error" style="display:none;"><span id="error-text">No se encontró este proveedor.</span></div>
 
   <div id="content" style="display:none;">
+    <div class="zip-gate" id="zip-gate">
+      <h3 id="zip-gate-title">¿Dónde será el lavado?</h3>
+      <p id="zip-gate-sub">Escribe el código postal de la dirección donde lavaremos tu vehículo.</p>
+      <div class="zip-row">
+        <input class="text-input" id="zip-gate-input" inputmode="numeric" maxlength="5" placeholder="33126" autocomplete="postal-code">
+        <button class="zip-btn" id="zip-gate-btn" onclick="validarZipGate()">Continuar</button>
+      </div>
+      <div class="zip-msg" id="zip-gate-msg"></div>
+    </div>
+    <div class="zip-ok" id="zip-ok" style="display:none;">
+      <span id="zip-ok-text"></span>
+      <button onclick="cambiarZip()" id="zip-ok-btn">Cambiar</button>
+    </div>
+    <div id="after-zip" style="display:none;">
     <div class="cat-select">
       <h3 id="cat-select-title">¿Qué tipo de vehículo tienes?</h3>
       <div class="cat-grid" id="cat-grid"></div>
@@ -157,6 +181,7 @@
       <div class="services-grid" id="services-grid"></div>
     </div>
     <div id="pick-category-msg" class="empty" style="display:none;">Elige tu categoría de vehículo para ver los precios.</div>
+    </div>
   </div>
 </main>
 
@@ -181,6 +206,13 @@
       whatVehicle: '¿Qué tipo de vehículo tienes?',
       pickCategoryMsg: 'Elige tu categoría de vehículo para ver los precios.',
       notAvailable: 'No disponible para esta categoría',
+      zipTitulo: '¿Dónde será el lavado?',
+      zipSub: 'Escribe el código postal de la dirección donde lavaremos tu vehículo.',
+      zipBtn: 'Continuar',
+      zipInvalido: 'Escribe un código postal de 5 números.',
+      zipFuera: 'Por ahora no atendemos en este código postal.',
+      zipOk: (z) => `Lavado en el código postal ${z}`,
+      zipCambiar: 'Cambiar',
       fecha: 'Fecha',
       hora: 'Hora',
       elegirFechaPrimero: 'Elige una fecha primero',
@@ -222,6 +254,13 @@
       whatVehicle: 'What type of vehicle do you have?',
       pickCategoryMsg: 'Choose your vehicle category to see prices.',
       notAvailable: 'Not available for this category',
+      zipTitulo: 'Where will we wash your vehicle?',
+      zipSub: 'Enter the zip code of the address where the wash will take place.',
+      zipBtn: 'Continue',
+      zipInvalido: 'Enter a 5-digit zip code.',
+      zipFuera: "We don't serve this zip code yet.",
+      zipOk: (z) => `Wash at zip code ${z}`,
+      zipCambiar: 'Change',
       fecha: 'Date',
       hora: 'Time',
       elegirFechaPrimero: 'Choose a date first',
@@ -273,6 +312,11 @@
     if(!COMPANY) document.getElementById('company-sub').textContent = t('subHeader');
     document.getElementById('cat-select-title').textContent = t('whatVehicle');
     document.getElementById('pick-category-msg').textContent = t('pickCategoryMsg');
+    document.getElementById('zip-gate-title').textContent = t('zipTitulo');
+    document.getElementById('zip-gate-sub').textContent = t('zipSub');
+    document.getElementById('zip-gate-btn').textContent = t('zipBtn');
+    document.getElementById('zip-ok-btn').textContent = t('zipCambiar');
+    if(ZIP_ELEGIDO) document.getElementById('zip-ok-text').textContent = t('zipOk', ZIP_ELEGIDO);
   }
 
   function setLang(lang){
@@ -340,6 +384,64 @@
     return d.innerHTML;
   }
 
+  // ===== Cobertura por ZIP: vacío = el negocio atiende cualquier código postal =====
+  let ZIP_ELEGIDO = '';
+  function zipsCobertura(){
+    return String((COMPANY && COMPANY.carwash_zipcodes) || '').split(/[\s,;]+/).map(z => z.trim()).filter(z => /^\d{5}$/.test(z));
+  }
+  function zipCubierto(zip){
+    if(!/^\d{5}$/.test(zip)) return false;
+    const lista = zipsCobertura();
+    return lista.length === 0 || lista.includes(zip);
+  }
+  function mostrarZipAceptado(zip){
+    ZIP_ELEGIDO = zip;
+    try{ sessionStorage.setItem('zenda_cw_zip_' + getSlugFromPath(), zip); }catch(e){}
+    document.getElementById('zip-gate').style.display = 'none';
+    document.getElementById('zip-ok').style.display = 'flex';
+    document.getElementById('zip-ok-text').textContent = t('zipOk', zip);
+    document.getElementById('after-zip').style.display = 'block';
+  }
+  function validarZipGate(){
+    const input = document.getElementById('zip-gate-input');
+    const msg = document.getElementById('zip-gate-msg');
+    const zip = input.value.replace(/[^0-9]/g, '').slice(0, 5);
+    input.value = zip;
+    msg.className = 'zip-msg';
+    if(zip.length !== 5){ msg.textContent = t('zipInvalido'); msg.classList.add('fuera'); return; }
+    if(!zipCubierto(zip)){
+      msg.textContent = t('zipFuera'); msg.classList.add('fuera');
+      document.getElementById('after-zip').style.display = 'none';
+      return;
+    }
+    msg.textContent = '';
+    mostrarZipAceptado(zip);
+  }
+  function cambiarZip(){
+    ZIP_ELEGIDO = '';
+    try{ sessionStorage.removeItem('zenda_cw_zip_' + getSlugFromPath()); }catch(e){}
+    cerrarModal();
+    document.getElementById('after-zip').style.display = 'none';
+    document.getElementById('zip-ok').style.display = 'none';
+    document.getElementById('zip-gate').style.display = 'block';
+    document.getElementById('zip-gate-msg').textContent = '';
+    const input = document.getElementById('zip-gate-input');
+    input.value = ''; input.focus();
+  }
+  // Dentro del formulario: si el cliente cambia el ZIP de la dirección, se vuelve a validar
+  function validarZipModal(){
+    const input = document.getElementById('input-zip');
+    const msg = document.getElementById('zip-modal-msg');
+    const btn = document.getElementById('btn-confirmar');
+    const zip = input.value.replace(/[^0-9]/g, '').slice(0, 5);
+    if(input.value !== zip) input.value = zip;
+    msg.textContent = ''; msg.className = 'zip-msg';
+    if(zip.length < 5){ btn.disabled = true; return; }
+    if(!zipCubierto(zip)){ msg.textContent = t('zipFuera'); msg.classList.add('fuera'); btn.disabled = true; return; }
+    btn.disabled = false;
+    if(zip !== ZIP_ELEGIDO){ ZIP_ELEGIDO = zip; document.getElementById('zip-ok-text').textContent = t('zipOk', zip); try{ sessionStorage.setItem('zenda_cw_zip_' + getSlugFromPath(), zip); }catch(e){} }
+  }
+
   let CATEGORIA_ELEGIDA = null;
   let SERVICIOS = [];
   let COMPANY = null;
@@ -353,7 +455,7 @@
       return;
     }
     try{
-      const services = await cachedApi(`services?companies.carwash_slug=eq.${encodeURIComponent(slug)}&type=eq.carwash&activo=eq.true&select=*,companies!inner(id,carwash_business_name,carwash_logo_url,carwash_description,carwash_deposit_type,carwash_deposit_value,carwash_stripe_link)`, 120);
+      const services = await cachedApi(`services?companies.carwash_slug=eq.${encodeURIComponent(slug)}&type=eq.carwash&activo=eq.true&select=*,companies!inner(id,carwash_business_name,carwash_logo_url,carwash_description,carwash_deposit_type,carwash_deposit_value,carwash_stripe_link,carwash_zipcodes)`, 120);
       if(!services || !services.length){
         document.getElementById('loading').style.display = 'none';
         document.getElementById('error').style.display = 'block';
@@ -385,6 +487,10 @@
       document.getElementById('header').style.display = 'block';
       document.getElementById('content').style.display = 'block';
       document.getElementById('pick-category-msg').style.display = 'block';
+      document.getElementById('zip-gate-input').addEventListener('keydown', function(e){ if(e.key === 'Enter') validarZipGate(); });
+      let zipGuardado = '';
+      try{ zipGuardado = sessionStorage.getItem('zenda_cw_zip_' + slug) || ''; }catch(e){}
+      if(zipGuardado && zipCubierto(zipGuardado)) mostrarZipAceptado(zipGuardado);
     }catch(e){
       document.getElementById('loading').style.display = 'none';
       document.getElementById('error').style.display = 'block';
@@ -489,6 +595,7 @@
         const inicioProp = new Date(dia); inicioProp.setHours(h, min, 0, 0);
         const finProp = new Date(inicioProp.getTime() + duracionMin * 60000);
         if(finProp.getHours() > horaCierre || (finProp.getHours() === horaCierre && finProp.getMinutes() > 0)) continue;
+        if(inicioProp <= new Date()) continue;
         const seEncima = OCUPADOS_MES.some(o => inicioProp < o.fin && finProp > o.inicio);
         if(!seEncima) return false;
       }
@@ -572,7 +679,8 @@
       <input class="text-input" id="input-direccion" placeholder="${t('direccionPlaceholder')}">
 
       <div class="field-label">${t('zip')}</div>
-      <input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric">
+      <input class="text-input" id="input-zip" placeholder="Ej: 33126" inputmode="numeric" maxlength="5" value="${ZIP_ELEGIDO}" oninput="validarZipModal()">
+      <div class="zip-msg" id="zip-modal-msg"></div>
 
       <div class="field-label">${t('tuNombre')}</div>
       <input class="text-input" id="input-nombre" placeholder="${t('nombreCompleto')}">
@@ -619,6 +727,7 @@
         const inicioProp = new Date(dia); inicioProp.setHours(h, min, 0, 0);
         const finProp = new Date(inicioProp.getTime() + duracionMin * 60000);
         if(finProp.getHours() > HORA_CIERRE || (finProp.getHours() === HORA_CIERRE && finProp.getMinutes() > 0)) continue;
+        if(inicioProp <= new Date()) continue;
 
         const seEncima = OCUPADOS_MES.some(o => inicioProp < o.fin && finProp > o.inicio);
         if(!seEncima){
@@ -655,13 +764,8 @@
     if(!bookingState.direccion){ errBox.innerHTML = `<div class="form-error">${t('errDireccion')}</div>`; return; }
     if(!bookingState.zip){ errBox.innerHTML = `<div class="form-error">${t('errZip')}</div>`; return; }
 
-    if(COMPANY.carwash_zipcodes && COMPANY.carwash_zipcodes.trim()){
-      const zipsPermitidos = COMPANY.carwash_zipcodes.split(',').map(z => z.trim()).filter(Boolean);
-      if(zipsPermitidos.length > 0 && !zipsPermitidos.includes(bookingState.zip)){
-        errBox.innerHTML = `<div class="form-error">${t('errZipFuera', escapeHtml(bookingState.zip), escapeHtml(zipsPermitidos.join(', ')))}</div>`;
-        return;
-      }
-    }
+    if(!/^\d{5}$/.test(bookingState.zip)){ errBox.innerHTML = `<div class="form-error">${t('zipInvalido')}</div>`; return; }
+    if(!zipCubierto(bookingState.zip)){ errBox.innerHTML = `<div class="form-error">${t('zipFuera')}</div>`; return; }
 
     if(!bookingState.nombre){ errBox.innerHTML = `<div class="form-error">${t('errNombre')}</div>`; return; }
     if(!bookingState.telefono){ errBox.innerHTML = `<div class="form-error">${t('errTelefono')}</div>`; return; }
@@ -687,6 +791,7 @@
           service_id: s.id,
           fecha_hora: fechaCompleta.toISOString(),
           direccion: `${bookingState.direccion} (${bookingState.zip})`,
+          zip: bookingState.zip,
           precio_total: precio,
           duracion_min: a.duracion_min || 90,
           notas: `${catLabel} · Reserva desde la web`,
@@ -698,7 +803,9 @@
       if(!res.ok){
         let msg = '';
         try{ const j = await res.json(); msg = (j && j.error) || ''; }catch(_){}
-        if(res.status === 409){
+        if(res.status === 422){
+          msg = t('zipFuera');
+        } else if(res.status === 409){
           await cargarOcupadosMesCW();
           renderCalendarCW();
           msg = currentLang === 'es' ? 'Ese horario se acaba de ocupar. Elige otro.' : 'That time was just taken. Please choose another.';
