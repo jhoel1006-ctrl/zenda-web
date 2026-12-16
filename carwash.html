@@ -41,6 +41,12 @@
   .zip-btn{background:var(--cyan); color:#04121A; border:none; border-radius:10px; padding:0 18px; font-weight:800; font-family:'Manrope'; font-size:15px; cursor:pointer;}
   .zip-msg{margin-top:12px; font-size:14px; font-weight:700;}
   .zip-msg.fuera{color:#FF6B5B;} .zip-msg.ok{color:var(--cyan);}
+  .dir-wrap{position:relative;}
+  .dir-sug{position:absolute; left:0; right:0; top:100%; z-index:20; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin-top:4px; overflow:hidden; box-shadow:0 10px 24px #00000066;}
+  .dir-sug button{display:block; width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--line); color:var(--text); padding:12px 14px; font-family:'Manrope'; font-size:14px; cursor:pointer;}
+  .dir-sug button:last-child{border-bottom:none;}
+  .dir-sug button:hover{background:var(--surface-2);}
+  .dir-sug .google{font-size:11px; color:var(--muted); padding:6px 14px; text-align:right;}
   .zip-ok{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin-top:10px; font-size:14px;}
   .zip-ok button{background:none; border:none; color:var(--cyan); font-weight:700; cursor:pointer; font-family:'Manrope'; font-size:14px;}
   .cat-select{margin-top:10px;}
@@ -58,10 +64,8 @@
     display:flex; flex-direction:column; transition:border-color .2s ease, transform .2s ease;
   }
   .svc-card:hover{border-color:#00D4FF55; transform:translateY(-3px);}
-  .svc-photo{
-    height:150px; background:linear-gradient(160deg, var(--surface-2), #0d1015);
-    display:flex; align-items:center; justify-content:center;
-  }
+  .svc-photo{height:170px; background:var(--surface-2); overflow:hidden;}
+  .svc-photo img{width:100%; height:100%; object-fit:cover; display:block;}
   .svc-body{padding:20px; display:flex; flex-direction:column; flex:1;}
   .svc-body h3{font-size:17px; font-weight:700;}
   .svc-sub{color:var(--cyan); font-size:12px; font-weight:700; margin-top:2px;}
@@ -103,6 +107,8 @@
   .confirm-icon{width:60px; height:60px; border-radius:50%; background:var(--cyan-dim); display:flex; align-items:center; justify-content:center; margin:0 auto 18px;}
   .confirm-screen h2{font-size:22px; margin-bottom:8px;}
   .confirm-screen p{color:var(--muted); font-size:14px; line-height:1.6;}
+  .como-funciona{border-left:3px solid var(--cyan); padding:2px 0 2px 12px; margin-top:22px; color:var(--muted); font-size:14px; line-height:1.55;}
+  .como-funciona b{color:var(--text);}
   .deposit-box{background:var(--surface-2); border-radius:12px; padding:14px 16px; margin-top:16px; font-size:13px; color:var(--muted); line-height:1.5; text-align:left;}
   .deposit-box b{color:var(--gold);}
 
@@ -178,6 +184,7 @@
     </div>
 
     <div id="services-wrap" style="display:none;">
+      <div class="como-funciona" id="como-funciona"></div>
       <div class="services-grid" id="services-grid"></div>
     </div>
     <div id="pick-category-msg" class="empty" style="display:none;">Elige tu categoría de vehículo para ver los precios.</div>
@@ -224,8 +231,12 @@
       nombreCompleto: 'Nombre completo',
       tuTelefono: 'Tu teléfono',
       tuCorreo: 'Tu correo',
-      confirmarReserva: 'Confirmar reserva',
-      confirmando: 'Confirmando...',
+      confirmarReserva: 'Enviar solicitud',
+      confirmando: 'Enviando...',
+      elegirDiaHora: (p) => `Elegir día y hora · $${p}`,
+      comoFunciona: (nombre, dep) => `Al tocar <b>Elegir día y hora</b> eliges fecha, hora y dirección y envías la solicitud. ` + (dep ? `Luego pagas un <b>depósito ${dep}</b> para guardar el turno; el resto se paga directo a ${nombre}.` : `${nombre} confirma tu reserva y le pagas directo.`),
+      depositoPorcentaje: (n) => `del ${n}% del precio`,
+      depositoFijo: (v) => `de $${v}`,
       noHorasDisponibles: 'No hay horas disponibles ese día',
       duraHint: (h) => `(dura ~${h}h)`,
       errFecha: 'Elige una fecha',
@@ -239,8 +250,8 @@
       errGenerico: 'Ocurrió un error, intenta de nuevo.',
       depositoTexto: (m) => `Depósito de <b>$${m}</b> para confirmar tu lugar. El resto se paga directo al proveedor.`,
       pagarDeposito: 'Pagar depósito ahora',
-      reservaEnviadaTitulo: 'Reserva enviada',
-      reservaEnviadaTexto: 'El proveedor confirmará tu reserva pronto.',
+      reservaEnviadaTitulo: 'Solicitud enviada',
+      reservaEnviadaTexto: (nombre) => `${nombre} confirmará tu reserva pronto.`,
       cerrar: 'Cerrar',
       seleccionado: 'Seleccionado',
       ocupado: 'Sin cupo',
@@ -272,8 +283,12 @@
       nombreCompleto: 'Full name',
       tuTelefono: 'Your phone',
       tuCorreo: 'Your email',
-      confirmarReserva: 'Confirm booking',
-      confirmando: 'Confirming...',
+      confirmarReserva: 'Send request',
+      confirmando: 'Sending...',
+      elegirDiaHora: (p) => `Choose day & time · $${p}`,
+      comoFunciona: (nombre, dep) => `Tap <b>Choose day & time</b> to pick a date, time and address and send your request. ` + (dep ? `Then you pay a <b>${dep} deposit</b> to hold your spot; the rest is paid directly to ${nombre}.` : `${nombre} confirms your booking and you pay them directly.`),
+      depositoPorcentaje: (n) => `${n}%`,
+      depositoFijo: (v) => `$${v}`,
       noHorasDisponibles: 'No available times that day',
       duraHint: (h) => `(~${h}h long)`,
       errFecha: 'Choose a date',
@@ -287,8 +302,8 @@
       errGenerico: 'Something went wrong, please try again.',
       depositoTexto: (m) => `A <b>$${m}</b> deposit is required to confirm your spot. The rest is paid directly to the provider.`,
       pagarDeposito: 'Pay deposit now',
-      reservaEnviadaTitulo: 'Booking sent',
-      reservaEnviadaTexto: 'The provider will confirm your booking soon.',
+      reservaEnviadaTitulo: 'Request sent',
+      reservaEnviadaTexto: (nombre) => `${nombre} will confirm your booking soon.`,
       cerrar: 'Close',
       seleccionado: 'Selected',
       ocupado: 'Fully booked',
@@ -340,11 +355,7 @@
     { key: 'pickup', label: 'Pickup & Truck' },
   ];
 
-  const ICONOS_SERVICIO = {
-    standard: `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.6"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6L12 2Z"/></svg>`,
-    advanced: `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.6"><path d="M4 20l4-4M8 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z"/><path d="M14 6l4-4M18 2l2 2-4 4"/></svg>`,
-    full: `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.6"><path d="M12 3c2 2 3 4 3 6a3 3 0 0 1-6 0c0-2 1-4 3-6Z"/><path d="M5 21c0-3 3-5 7-5s7 2 7 5"/></svg>`,
-  };
+  // (Se quitaron los íconos grandes por defecto de las tarjetas de servicio.)
 
   function getSlugFromPath(){
     const parts = window.location.pathname.split('/').filter(Boolean);
@@ -442,6 +453,55 @@
     if(zip !== ZIP_ELEGIDO){ ZIP_ELEGIDO = zip; document.getElementById('zip-ok-text').textContent = t('zipOk', zip); try{ sessionStorage.setItem('zenda_cw_zip_' + getSlugFromPath(), zip); }catch(e){} }
   }
 
+  // ===== Sugerencias de dirección (Google, a través de la función del servidor) =====
+  let SESION_DIR = '';
+  let temporizadorDir = null;
+  let ultimaBusquedaDir = 0;
+  function nuevaSesionDir(){ SESION_DIR = 'z' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function cerrarSugerencias(){ const box = document.getElementById('dir-sug'); if(box){ box.style.display = 'none'; box.innerHTML = ''; } }
+  function buscarDireccion(){
+    clearTimeout(temporizadorDir);
+    const texto = document.getElementById('input-direccion').value.trim();
+    if(texto.length < 3){ cerrarSugerencias(); return; }
+    if(!SESION_DIR) nuevaSesionDir();
+    temporizadorDir = setTimeout(async function(){
+      const n = ++ultimaBusquedaDir;
+      try{
+        const r = await fetch('/.netlify/functions/address-suggest?q=' + encodeURIComponent(texto) + '&session=' + SESION_DIR);
+        if(!r.ok) return cerrarSugerencias();   // si falla, el cliente sigue escribiendo a mano
+        const d = await r.json();
+        if(n !== ultimaBusquedaDir) return;      // llegó una búsqueda más nueva
+        const lista = (d && d.sugerencias) || [];
+        const box = document.getElementById('dir-sug');
+        if(!box || lista.length === 0){ cerrarSugerencias(); return; }
+        box.innerHTML = lista.map(function(sg){
+          return '<button type="button" data-id="' + escapeHtml(sg.place_id) + '">' + escapeHtml(sg.texto) + '</button>';
+        }).join('') + '<div class="google">Google</div>';
+        box.querySelectorAll('button').forEach(function(b){
+          b.addEventListener('mousedown', function(e){ e.preventDefault(); elegirDireccion(b.getAttribute('data-id'), b.textContent); });
+        });
+        box.style.display = 'block';
+      }catch(e){ cerrarSugerencias(); }
+    }, 300);
+  }
+  async function elegirDireccion(placeId, textoVisible){
+    cerrarSugerencias();
+    const input = document.getElementById('input-direccion');
+    input.value = textoVisible;
+    try{
+      const r = await fetch('/.netlify/functions/address-suggest?place_id=' + encodeURIComponent(placeId) + '&session=' + SESION_DIR);
+      SESION_DIR = '';
+      if(!r.ok) return;
+      const d = await r.json();
+      if(d.direccion) input.value = d.direccion;
+      // El ZIP sale de la dirección elegida y se vuelve a validar la cobertura
+      if(d.zip){
+        document.getElementById('input-zip').value = d.zip;
+        validarZipModal();
+      }
+    }catch(e){}
+  }
+
   let CATEGORIA_ELEGIDA = null;
   let SERVICIOS = [];
   let COMPANY = null;
@@ -509,7 +569,15 @@
     renderServicios();
   }
 
+  function textoDepositoCW(){
+    const c = COMPANY || {};
+    if(!c.carwash_deposit_type || c.carwash_deposit_type === 'none' || !c.carwash_deposit_value) return '';
+    return c.carwash_deposit_type === 'percent' ? t('depositoPorcentaje', c.carwash_deposit_value) : t('depositoFijo', c.carwash_deposit_value);
+  }
+
   function renderServicios(){
+    const como = document.getElementById('como-funciona');
+    if(como) como.innerHTML = t('comoFunciona', escapeHtml((COMPANY && COMPANY.carwash_business_name) || ''), escapeHtml(textoDepositoCW()));
     const grid = document.getElementById('services-grid');
     const orden = ['standard', 'advanced', 'full'];
     const ordenados = orden.map(key => SERVICIOS.find(s => s.atributos_json?.servicio_key === key)).filter(Boolean);
@@ -517,10 +585,11 @@
     grid.innerHTML = ordenados.map(s => {
       const a = s.atributos_json || {};
       const precio = a.categorias_precio ? a.categorias_precio[CATEGORIA_ELEGIDA] : null;
-      const icono = ICONOS_SERVICIO[a.servicio_key] || ICONOS_SERVICIO.standard;
+      // Foto del servicio solo si el proveedor subió una; si no, la tarjeta empieza con el nombre.
+      const foto = /^https:\/\//.test(a.foto_url || '') ? a.foto_url : '';
       return `
         <div class="svc-card">
-          <div class="svc-photo">${icono}</div>
+          ${foto ? `<div class="svc-photo"><img src="${escapeHtml(foto)}" alt="${escapeHtml(s.nombre)}" loading="lazy" onerror="this.parentNode.remove()"></div>` : ''}
           <div class="svc-body">
             <h3>${escapeHtml(s.nombre)}</h3>
             <div class="svc-sub">${escapeHtml(a.subtitulo || '')}</div>
@@ -531,7 +600,7 @@
             <div class="svc-desc">${escapeHtml(a.descripcion || '')}</div>
             ${precio ? `
               <div class="svc-price">$${precio}</div>
-              <button class="svc-btn" onclick="abrirReserva('${s.id}')">Book Now</button>
+              <button class="svc-btn" onclick="abrirReserva('${s.id}')">${t('elegirDiaHora', precio)}</button>
             ` : `<div class="svc-unavailable">${t('notAvailable')}</div>`}
           </div>
         </div>
@@ -676,7 +745,10 @@
       <select class="text-input" id="input-hora" disabled><option>${t('elegirFechaPrimero')}</option></select>
 
       <div class="field-label">${t('direccion')}</div>
-      <input class="text-input" id="input-direccion" placeholder="${t('direccionPlaceholder')}">
+      <div class="dir-wrap">
+        <input class="text-input" id="input-direccion" placeholder="${t('direccionPlaceholder')}" autocomplete="off" oninput="buscarDireccion()" onblur="setTimeout(cerrarSugerencias, 200)">
+        <div class="dir-sug" id="dir-sug" style="display:none;"></div>
+      </div>
 
       <div class="field-label">${t('zip')}</div>
       <input class="text-input" id="input-zip" placeholder="Ej: 33126" inputmode="numeric" maxlength="5" value="${ZIP_ELEGIDO}" oninput="validarZipModal()">
@@ -845,7 +917,7 @@
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="8,12.5 10.5,15 16,9"/></svg>
         </div>
         <h2>${t('reservaEnviadaTitulo')}</h2>
-        <p>${t('reservaEnviadaTexto')}</p>
+        <p>${t('reservaEnviadaTexto', escapeHtml(company.carwash_business_name || ''))}</p>
         ${depositoHtml}
         <button class="btn-confirm" style="background:transparent; border:1px solid var(--line); color:var(--text); margin-top:14px;" onclick="cerrarModal()">${t('cerrar')}</button>
       </div>
