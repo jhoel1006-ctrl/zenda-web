@@ -13,6 +13,10 @@
     --cyan:#00D4FF; --cyan-dim:#00D4FF22; --gold:#FFD166; --text:#F2F5F8; --muted:#8A94A6;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
+  .aviso-enlace{background:var(--cyan-dim, #00D4FF22); color:var(--text); border:1px solid var(--cyan, #00D4FF); border-radius:10px; padding:10px 12px; font-size:13px; margin:6px 0 8px;}
+  .aviso-enlace.ocupado{border-color:#FF9F0A; background:#FF9F0A22;}
+  .aviso-datos{color:var(--muted); font-size:12px; margin:4px 0 8px;}
+  .aviso-datos a{color:var(--cyan, #00D4FF);}
   body{background:var(--bg); color:var(--text); font-family:'Manrope', sans-serif; min-height:100vh;}
   h1,h2,h3{font-family:'Space Grotesk', sans-serif; letter-spacing:-0.02em;}
   a{color:inherit; text-decoration:none;}
@@ -550,7 +554,14 @@
       document.getElementById('zip-gate-input').addEventListener('keydown', function(e){ if(e.key === 'Enter') validarZipGate(); });
       let zipGuardado = '';
       try{ zipGuardado = sessionStorage.getItem('zenda_cw_zip_' + slug) || ''; }catch(e){}
+      if(ENLACE.zip && zipCubierto(ENLACE.zip)) zipGuardado = ENLACE.zip;   // el ZIP del enlace pasa directo
       if(zipGuardado && zipCubierto(zipGuardado)) mostrarZipAceptado(zipGuardado);
+      // Enlace directo: tipo de vehículo y paquete; si trae fecha, se abre la reserva lista para confirmar
+      if(ZIP_ELEGIDO && ENLACE.cat && document.getElementById('cat-' + ENLACE.cat)){
+        elegirCategoria(ENLACE.cat);
+        const svc = ENLACE.paq && SERVICIOS.find(s => (s.atributos_json || {}).servicio_key === ENLACE.paq && Number(((s.atributos_json || {}).categorias_precio || {})[ENLACE.cat]) > 0);
+        if(svc && fechaEnlaceZ()) abrirReserva(svc.id);
+      }
     }catch(e){
       document.getElementById('loading').style.display = 'none';
       document.getElementById('error').style.display = 'block';
@@ -609,6 +620,63 @@
   }
 
   // ================= FLUJO DE RESERVA =================
+  // ===== Enlace directo: ZIP, fecha, hora y servicio vienen en el enlace; los datos del cliente, de este celular =====
+  // Los datos personales NUNCA van en el enlace (se reenvía y queda en chats): se guardan solo en este navegador
+  // después de la primera reserva, y el cliente puede borrarlos.
+  const CLAVE_CLIENTE_Z = 'zenda_cliente_v1';
+  const ENLACE = (function(){
+    const p = new URLSearchParams(location.search);
+    const val = (k, re) => { const v = (p.get(k) || '').trim(); return re.test(v) ? v : ''; };
+    return { zip: val('zip', /^\d{5}$/), fecha: val('fecha', /^\d{4}-\d{2}-\d{2}$/), hora: val('hora', /^\d{1,2}:\d{2}$/), tam: val('tam', /^[a-z0-9]{2,10}$/), cat: val('cat', /^[a-z0-9]{2,10}$/), paq: val('paq', /^[a-z0-9]{2,12}$/) };
+  })();
+  function fechaEnlaceZ(){
+    if(!ENLACE.fecha) return null;
+    const pr = ENLACE.fecha.split('-').map(Number);
+    const f = new Date(pr[0], pr[1] - 1, pr[2]);
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    return (isNaN(f) || f < hoy) ? null : f;
+  }
+  function horaEnlaceZ(){ if(!ENLACE.hora) return ''; const pr = ENLACE.hora.split(':'); return parseInt(pr[0], 10) + ':' + pr[1]; }
+  function leerClienteZ(){ try{ const c = JSON.parse(localStorage.getItem(CLAVE_CLIENTE_Z) || 'null'); return (c && typeof c === 'object') ? c : null; }catch(e){ return null; } }
+  function guardarClienteZ(d){ try{ localStorage.setItem(CLAVE_CLIENTE_Z, JSON.stringify({ nombre: d.nombre || '', telefono: d.telefono || '', email: d.email || '', direccion: d.direccion || '', zip: d.zip || '' })); }catch(e){} }
+  function borrarClienteZ(){
+    try{ localStorage.removeItem(CLAVE_CLIENTE_Z); }catch(e){}
+    ['input-nombre', 'input-telefono', 'input-email', 'input-direccion'].forEach(function(id){ const el = document.getElementById(id); if(el) el.value = ''; });
+    const a = document.getElementById('aviso-datos'); if(a) a.style.display = 'none';
+  }
+  // Llena el formulario con los datos guardados en este celular (solo casillas vacías) y avisa al cliente.
+  function rellenarClienteZ(){
+    const c = leerClienteZ();
+    if(!c || !(c.nombre || c.telefono)) return;
+    const poner = function(id, v){ const el = document.getElementById(id); if(el && !el.value && v) el.value = v; };
+    poner('input-nombre', c.nombre); poner('input-telefono', c.telefono); poner('input-email', c.email);
+    if(!ENLACE.zip || !c.zip || c.zip === ENLACE.zip) poner('input-direccion', c.direccion);
+    const nom = document.getElementById('input-nombre');
+    if(nom && !document.getElementById('aviso-datos')){
+      nom.insertAdjacentHTML('beforebegin', '<div id="aviso-datos" class="aviso-datos">' + (currentLang === 'es' ? 'Usamos tus datos de tu última reserva en este celular. ' : 'We filled in your details from your last booking on this phone. ') + '<a href="#" onclick="borrarClienteZ(); return false;">' + (currentLang === 'es' ? '¿No eres tú? Borrar mis datos' : 'Not you? Clear my details') + '</a></div>');
+    }
+  }
+  // Elige la fecha del enlace y, si sigue libre, la hora; si no, avisa para elegir otra.
+  async function aplicarFechaHoraEnlaceZ(renderCal, actualizarHoras){
+    const f = fechaEnlaceZ();
+    if(!f) return;
+    bookingState.fecha = f;
+    bookingState.mes = new Date(f.getFullYear(), f.getMonth(), 1);
+    renderCal();
+    await actualizarHoras();
+    const sel = document.getElementById('input-hora');
+    const h = horaEnlaceZ();
+    if(!sel || !h) return;
+    const hay = Array.prototype.some.call(sel.options, function(o){ return o.value === h; });
+    const texto = hay
+      ? (currentLang === 'es' ? 'Ya elegimos la hora de tu enlace. Revisa tus datos y envía la solicitud.' : 'We picked the time from your link. Check your details and send the request.')
+      : (currentLang === 'es' ? 'La hora del enlace ya se ocupó. Elige otra de la lista.' : 'The time in your link was just taken. Pick another one.');
+    if(hay) sel.value = h;
+    const prev = document.getElementById('aviso-enlace'); if(prev) prev.remove();
+    sel.insertAdjacentHTML('beforebegin', '<div id="aviso-enlace" class="aviso-enlace' + (hay ? '' : ' ocupado') + '">' + texto + '</div>');
+    try{ document.getElementById('aviso-enlace').scrollIntoView({ block: 'start', behavior: 'smooth' }); }catch(e){}
+  }
+
   const bookingState = { nombre:'', telefono:'', email:'', direccion:'', zip:'', fecha:null, hora:'', mes: new Date() };
   let SERVICIO_ELEGIDO = null;
   let OCUPADOS_MES = [];
@@ -620,7 +688,8 @@
     bookingState.mes = new Date();
     document.getElementById('modal-overlay').classList.add('open');
     renderModalReserva();
-    cargarOcupadosMesCW().then(renderCalendarCW);
+    rellenarClienteZ();
+    cargarOcupadosMesCW().then(function(){ renderCalendarCW(); return aplicarFechaHoraEnlaceZ(renderCalendarCW, actualizarHorasDisponibles); });
   }
 
   function cerrarModal(){
@@ -890,6 +959,7 @@
         return;
       }
 
+      guardarClienteZ(bookingState);
       mostrarConfirmacionCW(precio);
     }catch(e){
       errBox.innerHTML = `<div class="form-error">${t('errGenerico')}</div>`;
