@@ -66,6 +66,28 @@
     usd: (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US'),
     alCambiarIdioma: (fn) => oyentes.push(fn),
     aplicar,
+    // Fechas solo para seleccionar (no se escriben): hoy y los próximos días, en hora de Miami.
+    opcionesFechas: (dias = 45) => {
+      const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const [y, m, d] = hoy.split('-').map(Number);
+      const loc = lang === 'en' ? 'en-US' : 'es-US';
+      const out = [];
+      for(let i = 0; i < dias; i++){
+        const f = new Date(Date.UTC(y, m - 1, d + i, 12));
+        const iso = f.toISOString().slice(0, 10);
+        let txt = f.toLocaleDateString(loc, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+        if(i === 0) txt = (lang === 'en' ? 'Today · ' : 'Hoy · ') + txt;
+        if(i === 1) txt = (lang === 'en' ? 'Tomorrow · ' : 'Mañana · ') + txt;
+        out.push({ value: iso, label: txt.charAt(0).toUpperCase() + txt.slice(1) });
+      }
+      return out;
+    },
+    llenarFechas: (select, valor) => {
+      const v = valor !== undefined ? valor : select.value;
+      const ops = window.Z.opcionesFechas();
+      select.innerHTML = `<option value="">${lang === 'en' ? 'Any day' : 'Cualquier día'}</option>` + ops.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+      select.value = ops.some(o => o.value === v) ? v : '';
+    },
     hoyMiami: () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   };
 
