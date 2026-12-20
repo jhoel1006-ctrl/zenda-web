@@ -84,3 +84,24 @@ details.faq p{margin:10px 0 0;}
 .z-pie a{display:block; padding:4px 0;}
 .z-pie a:hover{color:var(--text);}
 @media (max-width:720px){ .z-pie .cols{grid-template-columns:1fr 1fr;} }
+
+/* Calendario de fecha (solo se elige) */
+.cal{position:relative;}
+.cal-btn{width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--line); color:var(--text); padding:13px 14px; border-radius:10px; font-size:15px; font-family:inherit; cursor:pointer; text-align:left;}
+
+.cal-ico{display:flex; color:var(--cyan); flex-shrink:0;}
+.cal-btn span:first-child{overflow:hidden; text-overflow:ellipsis;}
+.cal-btn[aria-expanded="true"]{border-color:var(--cyan);}
+.cal-pop{position:absolute; z-index:40; top:calc(100% + 6px); left:0; width:300px; max-width:86vw; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; padding:12px; box-shadow:0 12px 30px rgba(0,0,0,0.5);}
+.cal-cab{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+.cal-cab b{font-size:15px;}
+.cal-cab button{width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); font-size:18px; cursor:pointer;}
+.cal-cab button:disabled{opacity:.3; cursor:default;}
+.cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center;}
+.cal-sem{font-size:11px; font-weight:800; color:var(--muted); padding:4px 0;}
+.cal-dia{height:36px; border-radius:9px; border:none; background:transparent; color:var(--text); font-family:inherit; font-weight:700; font-size:14px; cursor:pointer;}
+.cal-dia:hover:not(:disabled){background:var(--surface);}
+.cal-dia.hoy{border:1px solid var(--cyan);}
+.cal-dia.sel{background:var(--cyan); color:#04121A;}
+.cal-dia:disabled{color:#3A4150; cursor:default;}
+.cal-cualquiera{width:100%; margin-top:10px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); font-family:inherit; font-weight:700; cursor:pointer;}

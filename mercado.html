@@ -40,8 +40,8 @@
       <input id="f-zip" name="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" data-es-ph="Ej: 33126" data-en-ph="e.g. 33126" placeholder="Ej: 33126">
     </div>
     <div class="campo">
-      <label for="f-fecha" data-es="Fecha" data-en="Date">Fecha</label>
-      <select id="f-fecha" name="fecha"></select>
+      <label data-es="Fecha" data-en="Date">Fecha</label>
+      <div id="f-fecha"></div>
     </div>
     <div class="campo" id="campo-extra"></div>
     <button class="btn primario" type="submit" data-es="Buscar" data-en="Search">Buscar</button>
@@ -94,7 +94,7 @@
     if(it.nuevo) chips.push(`<span class="chip oro">${Z.t('Nuevo','New')}</span>`);
     const precio = it.precio ? `<div class="precio">${Z.t('Desde','From')} ${Z.usd(it.precio)} <small>${RUBRO === 'yates' ? Z.t('por hora','per hour') : ''}</small></div>` : '';
     if(RUBRO === 'yates'){
-      const foto = it.foto ? `<img class="foto" src="${Z.esc(it.foto)}" alt="${Z.esc(it.nombre)}" loading="lazy">` : `<div class="ph" aria-hidden="true">⚓</div>`;
+      const foto = it.foto ? `<img class="foto" src="${Z.esc(it.foto)}" alt="${Z.esc(it.nombre)}" loading="lazy">` : `<div class="ph" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#3A4555" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M12 4l6 8h-6M5 14h14l-2 4.5H7z"/><path d="M3 21c1.5 0 2.2-1 3.5-1s2 1 3.5 1 2.2-1 3.5-1 2 1 3.5 1 2-1 3.5-1"/></svg></div>`;
       const det = [it.capacidad ? it.capacidad + ' ' + Z.t('personas','people') : '', it.marina].filter(Boolean).join(' · ');
       return `<a class="tarjeta" href="${Z.esc(it.url)}">${foto}<div class="cuerpo"><h3>${Z.esc(it.nombre)}</h3><div class="meta">${Z.esc(it.empresa)}</div><div class="meta">${Z.esc(det)}</div><div class="chips">${chips.join('')}</div>${precio}</div></a>`;
     }
@@ -164,7 +164,7 @@
     textos(); Z.aplicar();
     const form = document.getElementById('filtros');
     fz.addEventListener('input', () => { document.getElementById('error-filtros').textContent = ''; if(/^\d{5}$/.test(fz.value.trim()) && fz.value.trim() !== estado.zip) form.requestSubmit(); });
-    form.addEventListener('change', (e) => { if(e.target.tagName === 'SELECT' && (!R.zip || /^\d{5}$/.test(fz.value.trim()))) form.requestSubmit(); });
+    form.addEventListener('change', (e) => { if((e.target.tagName === 'SELECT' || e.target.id === 'f-fecha') && (!R.zip || /^\d{5}$/.test(fz.value.trim()))) form.requestSubmit(); });
     document.getElementById('filtros').addEventListener('submit', (e) => {
       e.preventDefault();
       const zip = fz.value.trim();

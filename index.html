@@ -30,7 +30,7 @@
   .rubros{display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:18px; margin-top:44px;}
   .rubro{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:22px; display:flex; flex-direction:column; gap:8px; transition:border-color .2s;}
   .rubro:hover{border-color:#00D4FF66;}
-  .rubro .ico{font-size:28px;}
+  .rubro .ico{width:48px; height:48px; border-radius:14px; background:var(--cyan-dim); border:1px solid #00D4FF33; display:flex; align-items:center; justify-content:center;}
   .rubro h3{font-size:21px;}
   .rubro p{color:var(--muted); font-size:14px;}
   .rubro .ir{color:var(--cyan); font-weight:800; margin-top:auto; padding-top:8px;}
@@ -66,8 +66,8 @@
           <input id="b-zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" data-es-ph="Ej: 33126" data-en-ph="e.g. 33126" placeholder="Ej: 33126">
         </div>
         <div class="campo">
-          <label for="b-fecha" data-es="Fecha" data-en="Date">Fecha</label>
-          <select id="b-fecha"></select>
+          <label data-es="Fecha" data-en="Date">Fecha</label>
+          <div id="b-fecha"></div>
         </div>
         <button class="btn primario" type="submit" data-es="Buscar" data-en="Search">Buscar</button>
       </div>
@@ -76,9 +76,9 @@
   </section>
 
   <section class="rubros" aria-label="Servicios">
-    <a class="rubro" href="/yates"><span class="ico" aria-hidden="true">⚓</span><h3 data-es="Yates" data-en="Yachts">Yates</h3><p data-es="Paseos privados por la bahía. Fotos, capacidad, marina y días libres." data-en="Private bay trips. Photos, capacity, marina and open days.">Paseos privados por la bahía. Fotos, capacidad, marina y días libres.</p><span class="ir" data-es="Ver yates →" data-en="See yachts →">Ver yates →</span></a>
-    <a class="rubro" href="/carwash"><span class="ico" aria-hidden="true">🚿</span><h3>Car Wash</h3><p data-es="Lavado y detallado móvil. Van a tu casa o tu trabajo." data-en="Mobile wash and detailing. They come to your home or office.">Lavado y detallado móvil. Van a tu casa o tu trabajo.</p><span class="ir" data-es="Ver car wash →" data-en="See car wash →">Ver car wash →</span></a>
-    <a class="rubro" href="/limpieza"><span class="ico" aria-hidden="true">✨</span><h3 data-es="Limpieza" data-en="Cleaning">Limpieza</h3><p data-es="Limpieza de casas y apartamentos con precio según el tamaño." data-en="House and apartment cleaning priced by size.">Limpieza de casas y apartamentos con precio según el tamaño.</p><span class="ir" data-es="Ver limpieza →" data-en="See cleaning →">Ver limpieza →</span></a>
+    <a class="rubro" href="/yates"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M12 4l6 8h-6M5 14h14l-2 4.5H7z"/><path d="M3 21c1.5 0 2.2-1 3.5-1s2 1 3.5 1 2.2-1 3.5-1 2 1 3.5 1 2-1 3.5-1"/></svg></span><h3 data-es="Yates" data-en="Yachts">Yates</h3><p data-es="Paseos privados por la bahía. Fotos, capacidad, marina y días libres." data-en="Private bay trips. Photos, capacity, marina and open days.">Paseos privados por la bahía. Fotos, capacidad, marina y días libres.</p><span class="ir" data-es="Ver yates →" data-en="See yachts →">Ver yates →</span></a>
+    <a class="rubro" href="/carwash"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15.5l1.6-4.6A2 2 0 0 1 8.5 9.5h7a2 2 0 0 1 1.9 1.4l1.6 4.6"/><rect x="3.5" y="15" width="17" height="4" rx="1.5"/><circle cx="7.5" cy="19.5" r="1.2"/><circle cx="16.5" cy="19.5" r="1.2"/><path d="M9 3.5c0 1-1 1.5-1 2.5M12 3c0 1-1 1.5-1 2.5M15 3.5c0 1-1 1.5-1 2.5"/></svg></span><h3>Car Wash</h3><p data-es="Lavado y detallado móvil. Van a tu casa o tu trabajo." data-en="Mobile wash and detailing. They come to your home or office.">Lavado y detallado móvil. Van a tu casa o tu trabajo.</p><span class="ir" data-es="Ver car wash →" data-en="See car wash →">Ver car wash →</span></a>
+    <a class="rubro" href="/limpieza"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/><path d="M18.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg></span><h3 data-es="Limpieza" data-en="Cleaning">Limpieza</h3><p data-es="Limpieza de casas y apartamentos con precio según el tamaño." data-en="House and apartment cleaning priced by size.">Limpieza de casas y apartamentos con precio según el tamaño.</p><span class="ir" data-es="Ver limpieza →" data-en="See cleaning →">Ver limpieza →</span></a>
   </section>
 
   <section class="bloque">
