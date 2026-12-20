@@ -189,6 +189,13 @@
   .form-error{color:#FF3B30; font-size:13px; margin-top:10px; text-align:center;}
   .aviso-enlace{background:rgba(0,212,255,0.10); border:1px solid rgba(0,212,255,0.45); color:var(--text); border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.4; margin:4px 0 14px;}
   .aviso-enlace b{color:var(--cyan);}
+  .turno-apartado{margin:20px 0 0; background:rgba(0,212,255,0.10); border:1px solid rgba(0,212,255,0.45); border-radius:16px; padding:14px 16px;}
+  .turno-apartado.ocupado{background:rgba(255,159,10,0.10); border-color:rgba(255,159,10,0.5);}
+  .turno-apartado .ta-lbl{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:var(--cyan);}
+  .turno-apartado.ocupado .ta-lbl{color:#FF9F0A;}
+  .turno-apartado .ta-dia{font-size:20px; font-weight:800; margin-top:4px;}
+  .turno-apartado .ta-hora{font-size:14px; color:var(--muted); margin-top:2px;}
+  .turno-apartado .ta-nota{font-size:12px; color:var(--muted); margin-top:8px; text-align:center;}
   .aviso-datos{font-size:12px; color:var(--muted); margin-top:8px;}
   .aviso-datos button{background:none; border:none; color:var(--cyan); font-size:12px; text-decoration:underline; padding:0; cursor:pointer;}
 
@@ -843,8 +850,12 @@
     document.getElementById('modal-overlay').classList.add('open');
     renderModalForm();
     rellenarClienteZ();
-    cargarOcupados().then(renderCalendarWeb);
+    if(ENLACE_TURNO) preseleccionarEnlaceTurno();
+    else cargarOcupados().then(renderCalendarWeb);
   }
+  // Enlace con turno (?fecha=YYYY-MM-DD&turno=manana|tarde): la página del yate se ve COMPLETA
+  // (fotos, datos, descripción) y arriba sale el turno apartado. El formulario solo se abre al tocar Reservar.
+  let ENLACE_TURNO = null;
   async function aplicarEnlaceTurno(){
     try{
       const p = new URLSearchParams(window.location.search);
@@ -854,27 +865,49 @@
       const [y, m, d] = f.split('-').map(Number);
       const fecha = new Date(y, m - 1, d);
       const inicio = new Date(y, m - 1, d, turno === 'manana' ? 9 : 14, 0, 0, 0);
-      abrirModalReserva();
       await cargarOcupados();
-      if(inicio <= new Date() || fechaOcupadaWeb(fecha)){
-        mostrarAlternativasTurno(fecha);
-        bookingState.mes = new Date(y, m - 1, 1);
-        renderCalendarWeb();
-        return;
-      }
-      bookingState.fecha = fecha;
-      bookingState.mes = new Date(y, m - 1, 1);
-      renderCalendarWeb();
-      elegirSlot(turno);
-      // Aviso claro arriba: el día y el turno del enlace ya quedaron elegidos.
+      const disponible = !(inicio <= new Date() || fechaOcupadaWeb(fecha));
+      ENLACE_TURNO = { fecha, turno, disponible };
       const es = currentLang === 'es';
       const diaTxt = fecha.toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' });
+      const dia = diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1);
       const turnoTxt = turno === 'manana' ? (es ? 'Mañana · 9:00 a.m.' : 'Morning · 9:00 AM') : (es ? 'Tarde · 2:00 p.m.' : 'Afternoon · 2:00 PM');
-      const header = document.querySelector('#modal-box .modal-header');
-      if(header && !document.getElementById('aviso-enlace')){
-        header.insertAdjacentHTML('afterend', '<div class="aviso-enlace" id="aviso-enlace">' + (es ? '✅ Te apartamos este turno: ' : '✅ We picked this slot for you: ') + '<b>' + escapeHtmlZ(diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1)) + ' · ' + turnoTxt + '</b>. ' + (es ? 'Está disponible. Revisa tus datos y toca Confirmar reserva.' : 'It is available. Check your details and tap Confirm booking.') + '</div>');
-      }
+      const html = disponible
+        ? '<div class="turno-apartado" id="turno-apartado"><div class="ta-lbl">' + (es ? 'Turno apartado para ti' : 'Slot held for you') + '</div>' +
+          '<div class="ta-dia">' + escapeHtmlZ(dia) + '</div><div class="ta-hora">' + turnoTxt + ' · ' + (es ? 'disponible' : 'available') + '</div>' +
+          '<button class="btn-reservar" style="margin-top:12px;" onclick="abrirModalReserva()">' + (es ? 'Reservar este turno' : 'Book this slot') + '</button>' +
+          '<div class="ta-nota">' + (es ? 'Desliza las fotos y mira abajo todos los detalles del yate.' : 'Swipe the photos and see all the yacht details below.') + '</div></div>'
+        : '<div class="turno-apartado ocupado" id="turno-apartado"><div class="ta-lbl">' + (es ? 'Ese turno ya se ocupó' : 'That slot was taken') + '</div>' +
+          '<div class="ta-hora">' + escapeHtmlZ(dia) + ' · ' + turnoTxt + '</div>' +
+          '<button class="btn-reservar" style="margin-top:12px;" onclick="abrirModalReserva()">' + (es ? 'Ver otras fechas libres' : 'See other available dates') + '</button></div>';
+      const cont = document.querySelector('.content');
+      if(cont && !document.getElementById('turno-apartado')) cont.insertAdjacentHTML('beforebegin', html);
+      const txt = document.getElementById('btn-reservar-text');
+      if(txt && disponible) txt.textContent = es ? 'Reservar este turno' : 'Book this slot';
     }catch(e){}
+  }
+  // Al abrir el formulario desde un enlace: deja elegidos el día y el turno, o muestra otras opciones si ya se ocupó.
+  async function preseleccionarEnlaceTurno(){
+    if(!ENLACE_TURNO) return;
+    const { fecha, turno } = ENLACE_TURNO;
+    await cargarOcupados();
+    const inicio = new Date(fecha); inicio.setHours(turno === 'manana' ? 9 : 14, 0, 0, 0);
+    bookingState.mes = new Date(fecha.getFullYear(), fecha.getMonth(), 1);
+    if(inicio <= new Date() || fechaOcupadaWeb(fecha)){
+      mostrarAlternativasTurno(fecha);
+      renderCalendarWeb();
+      return;
+    }
+    bookingState.fecha = fecha;
+    renderCalendarWeb();
+    elegirSlot(turno);
+    const es = currentLang === 'es';
+    const diaTxt = fecha.toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' });
+    const turnoTxt = turno === 'manana' ? (es ? 'Mañana · 9:00 a.m.' : 'Morning · 9:00 AM') : (es ? 'Tarde · 2:00 p.m.' : 'Afternoon · 2:00 PM');
+    const header = document.querySelector('#modal-box .modal-header');
+    if(header && !document.getElementById('aviso-enlace')){
+      header.insertAdjacentHTML('afterend', '<div class="aviso-enlace" id="aviso-enlace">' + (es ? '✅ Te apartamos este turno: ' : '✅ We picked this slot for you: ') + '<b>' + escapeHtmlZ(diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1)) + ' · ' + turnoTxt + '</b>. ' + (es ? 'Está disponible. Revisa tus datos y toca Confirmar reserva.' : 'It is available. Check your details and tap Confirm booking.') + '</div>');
+    }
   }
 
   function mostrarAlternativasTurno(desde){
