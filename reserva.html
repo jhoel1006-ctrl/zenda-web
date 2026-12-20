@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Tu turno — Zenda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#0A0C10; --surface:#12151B; --surface-2:#171B22; --line:#212630; --cyan:#00D4FF; --cyan-dim:#00D4FF22; --text:#F2F5F8; --muted:#8A94A6; --ok:#46E5A4; --warn:#FF9F0A; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'Manrope', sans-serif; min-height:100vh;}
+  h1,h2{font-family:'Space Grotesk', sans-serif; letter-spacing:-0.02em;}
+  nav{display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--line);}
+  .logo{display:flex; align-items:center; gap:8px; font-family:'Space Grotesk'; font-weight:700; letter-spacing:0.12em;}
+  .lang{display:flex; background:var(--surface); border:1px solid var(--line); border-radius:100px; padding:3px;}
+  .lang button{border:none; background:transparent; color:var(--muted); font-family:'Manrope'; font-weight:800; font-size:12px; padding:6px 11px; border-radius:100px; cursor:pointer;}
+  .lang button.on{background:var(--cyan); color:#04121A;}
+  main{max-width:480px; margin:0 auto; padding:26px 20px 40px;}
+  .negocio{display:flex; align-items:center; gap:12px;}
+  .negocio img{width:52px; height:52px; border-radius:14px; object-fit:cover; background:var(--surface); border:1px solid var(--line);}
+  .negocio .ph{width:52px; height:52px; border-radius:14px; background:var(--surface); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk'; font-weight:700; color:var(--cyan); font-size:22px;}
+  .negocio b{font-size:17px;}
+  .hola{font-size:28px; margin-top:24px; line-height:1.15;}
+  .sub{color:var(--muted); font-size:15px; margin-top:6px;}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; margin-top:18px;}
+  .serv{font-size:19px; font-weight:800;}
+  .det{color:var(--cyan); font-size:14px; font-weight:700; margin-top:2px;}
+  .cuando{display:flex; justify-content:space-between; align-items:flex-end; margin-top:16px; gap:10px;}
+  .cuando .dia{font-size:16px; font-weight:800;}
+  .cuando .hora{color:var(--muted); font-size:14px; margin-top:2px;}
+  .precio{font-family:'Space Grotesk'; font-size:30px; font-weight:700;}
+  .para{border-top:1px solid var(--line); margin-top:16px; padding-top:14px;}
+  .etq{color:var(--muted); font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:6px;}
+  .para .nom{font-size:16px; font-weight:800;}
+  .para .lin{color:var(--muted); font-size:14px; margin-top:3px;}
+  .btn{display:block; width:100%; text-align:center; background:var(--cyan); color:#04121A; font-weight:800; font-size:17px; padding:17px; border-radius:14px; border:none; cursor:pointer; margin-top:20px; font-family:'Manrope'; text-decoration:none;}
+  .btn:disabled{opacity:.6;}
+  .nota{color:var(--muted); font-size:13px; line-height:1.5; margin-top:12px; text-align:center;}
+  .link{display:block; text-align:center; color:var(--cyan); font-size:14px; font-weight:700; margin-top:16px; text-decoration:none; padding:8px;}
+  .aviso{border:1px solid var(--warn); background:#FF9F0A1A; border-radius:12px; padding:12px 14px; margin-top:16px; font-size:14px; line-height:1.5;}
+  .error{color:#FF6B6B; font-size:14px; margin-top:12px; text-align:center;}
+  .listo{text-align:center; padding-top:30px;}
+  .listo .check{width:64px; height:64px; border-radius:50%; background:#46E5A422; color:var(--ok); display:flex; align-items:center; justify-content:center; font-size:32px; margin:0 auto 14px;}
+  .deposito{background:var(--surface-2); border-radius:12px; padding:14px; margin-top:16px; font-size:14px; color:var(--muted); line-height:1.5; text-align:left;}
+  .cargando{color:var(--muted); text-align:center; padding:60px 0;}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.7" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>ZENDA</div>
+  <div class="lang"><button id="l-es" onclick="setLang('es')">ES</button><button id="l-en" onclick="setLang('en')">EN</button></div>
+</nav>
+<main id="app"><div class="cargando" id="cargando">…</div></main>
+<script>
+  const T = {
+    es: { locale:'es-US', cargando:'Cargando tu turno…', hola:(n)=>'Hola, '+n, sub:'Te guardamos este turno. Si te sirve, solo toca Reservar.', para:'Para', reservar:'Reservar', enviando:'Enviando…',
+      nota:(neg)=>neg+' confirma tu solicitud y te avisa. No pagas nada ahora.', notaDep:(neg,m)=>neg+' confirma tu solicitud. Para guardar el turno se pide un depósito de '+m+'; el resto se paga al terminar.',
+      otra:'¿Otra hora o cambiar mis datos?', ocupado:'Ese turno ya se ocupó, pero hay más horas disponibles.', pasado:'Ese turno ya pasó.', fuera_horario:'Ese horario ya no está disponible.', verHoras:'Ver horas disponibles',
+      invalido:'Este enlace ya no es válido. Puedes reservar desde la página del negocio.', listo:(n)=>'¡Listo, '+n+'!', listoSub:(neg)=>'Enviamos tu solicitud. '+neg+' te la confirmará pronto.', pagar:'Pagar depósito ahora', errGen:'No se pudo enviar. Intenta de nuevo.', dura:(h)=>'dura ~'+h+' h' },
+    en: { locale:'en-US', cargando:'Loading your time…', hola:(n)=>'Hi, '+n, sub:'We saved this time for you. If it works, just tap Book.', para:'For', reservar:'Book', enviando:'Sending…',
+      nota:(neg)=>neg+' will confirm your request. You pay nothing now.', notaDep:(neg,m)=>neg+' will confirm your request. A '+m+' deposit holds your spot; the rest is paid when done.',
+      otra:'Another time or change my details?', ocupado:'That time was just taken, but there are other times available.', pasado:'That time has passed.', fuera_horario:'That time is no longer available.', verHoras:'See available times',
+      invalido:'This link is no longer valid. You can book from the business page.', listo:(n)=>'All set, '+n+'!', listoSub:(neg)=>'Your request was sent. '+neg+' will confirm it soon.', pagar:'Pay deposit now', errGen:'Could not send. Please try again.', dura:(h)=>'~'+h+' h' },
+  };
+  let lang = (function(){ try{ return localStorage.getItem('zenda_lang') || 'es'; }catch(e){ return 'es'; } })();
+  if(!T[lang]) lang = 'es';
+  const t = (k, ...a) => { const v = T[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const P = new URLSearchParams(location.search);
+  const Q = { r: P.get('r') || '', s: P.get('s') || '', fecha: P.get('fecha') || '', hora: P.get('hora') || '', tam: P.get('tam') || '', cat: P.get('cat') || '' };
+  let V = null, estado = 'cargando', msgError = '';
+
+  function setLang(l){ lang = l; try{ localStorage.setItem('zenda_lang', l); }catch(e){} pintar(); }
+  function nombreCorto(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
+  function urlTienda(){
+    if(!V || !V.negocio.slug) return 'https://zendaapp.app/';
+    const base = '/' + (V.rubro === 'carwash' ? 'carwash' : 'limpieza') + '/' + encodeURIComponent(V.negocio.slug);
+    return base + '?zip=' + encodeURIComponent(V.cliente.zip || '') + (Q.fecha ? '&fecha=' + encodeURIComponent(Q.fecha) : '') + (V.rubro === 'carwash' ? (Q.cat ? '&cat=' + encodeURIComponent(Q.cat) : '') : (Q.tam ? '&tam=' + encodeURIComponent(Q.tam) : ''));
+  }
+  function textoDeposito(){
+    if(!V || V.deposito.tipo === 'none' || !V.deposito.valor) return '';
+    return V.deposito.tipo === 'percent' ? '$' + (V.precio * V.deposito.valor / 100).toFixed(2) : '$' + V.deposito.valor;
+  }
+  function pintar(){
+    document.getElementById('l-es').className = lang === 'es' ? 'on' : '';
+    document.getElementById('l-en').className = lang === 'en' ? 'on' : '';
+    const app = document.getElementById('app');
+    if(estado === 'cargando'){ app.innerHTML = '<div class="cargando">' + t('cargando') + '</div>'; return; }
+    if(estado === 'invalido'){ app.innerHTML = '<div class="aviso">' + esc(msgError || t('invalido')) + '</div><a class="link" href="https://zendaapp.app/">Zenda</a>'; return; }
+    const neg = V.negocio.nombre || 'Zenda';
+    const cab = '<div class="negocio">' + (V.negocio.logo ? '<img src="' + esc(V.negocio.logo) + '" alt="">' : '<div class="ph">' + esc(neg.charAt(0)) + '</div>') + '<b>' + esc(neg) + '</b></div>';
+    if(estado === 'listo'){
+      const dep = textoDeposito();
+      app.innerHTML = cab + '<div class="listo"><div class="check">✓</div><h1 class="hola">' + esc(t('listo', nombreCorto(V.cliente.nombre))) + '</h1><p class="sub">' + esc(t('listoSub', neg)) + '</p></div>' +
+        (dep ? '<div class="deposito">' + esc(t('notaDep', neg, dep)) + '</div>' + (V.deposito.enlace_pago && /^https:\/\//.test(V.deposito.enlace_pago) ? '<a class="btn" href="' + esc(V.deposito.enlace_pago) + '" target="_blank" rel="noopener">' + t('pagar') + '</a>' : '') : '');
+      return;
+    }
+    const f = new Date(V.fecha_hora);
+    const dia = f.toLocaleDateString(t('locale'), { weekday:'long', day:'numeric', month:'long', timeZone:'America/New_York' });
+    const hora = f.toLocaleTimeString(t('locale'), { hour:'numeric', minute:'2-digit', timeZone:'America/New_York' });
+    const dep = textoDeposito();
+    let html = cab + '<h1 class="hola">' + esc(t('hola', V.cliente.nombre)) + '</h1><p class="sub">' + t('sub') + '</p>' +
+      '<div class="card">' +
+        '<div class="serv">' + esc(V.servicio.nombre) + '</div><div class="det">' + esc(V.servicio.detalle) + '</div>' +
+        '<div class="cuando"><div><div class="dia">' + esc(dia.charAt(0).toUpperCase() + dia.slice(1)) + '</div><div class="hora">' + esc(hora) + ' · ' + t('dura', Math.round(V.duracion_min / 6) / 10) + '</div></div><div class="precio">$' + Number(V.precio).toFixed(0) + '</div></div>' +
+        '<div class="para"><div class="etq">' + t('para') + '</div><div class="nom">' + esc(V.cliente.nombre) + '</div>' +
+          (V.cliente.direccion ? '<div class="lin">' + esc(V.cliente.direccion) + (V.cliente.zip ? ' (' + esc(V.cliente.zip) + ')' : '') + '</div>' : '') +
+          (V.cliente.telefono ? '<div class="lin">' + esc(V.cliente.telefono) + (V.cliente.correo ? ' · ' + esc(V.cliente.correo) : '') + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    if(V.disponible){
+      html += '<button class="btn" id="btn" onclick="reservar()">' + (estado === 'enviando' ? t('enviando') : t('reservar')) + '</button>' +
+        (msgError ? '<div class="error">' + esc(msgError) + '</div>' : '') +
+        '<p class="nota">' + esc(dep ? t('notaDep', neg, dep) : t('nota', neg)) + '</p>' +
+        '<a class="link" href="' + esc(urlTienda()) + '">' + t('otra') + '</a>';
+    } else {
+      html += '<div class="aviso">' + t(V.motivo || 'ocupado') + '</div><a class="btn" href="' + esc(urlTienda()) + '">' + t('verHoras') + '</a>';
+    }
+    document.getElementById('app').innerHTML = html;
+    if(estado === 'enviando'){ const b = document.getElementById('btn'); if(b) b.disabled = true; }
+  }
+  async function cargar(){
+    try{
+      const r = await fetch('/.netlify/functions/reserva-rapida?' + new URLSearchParams(Q).toString());
+      const d = await r.json().catch(() => ({}));
+      if(!r.ok){ estado = 'invalido'; msgError = lang === 'es' ? (d.error ? d.error + '. ' : '') + 'Puedes reservar desde la página del negocio.' : ''; pintar(); return; }
+      V = d; estado = 'listo_para'; document.title = (V.negocio.nombre || 'Zenda') + ' — ' + (lang === 'es' ? 'Tu turno' : 'Your time'); pintar();
+    }catch(e){ estado = 'invalido'; pintar(); }
+  }
+  async function reservar(){
+    if(estado === 'enviando') return;
+    estado = 'enviando'; msgError = ''; pintar();
+    try{
+      const r = await fetch('/.netlify/functions/reserva-rapida', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(Q) });
+      const d = await r.json().catch(() => ({}));
+      if(r.ok && d.ok){ estado = 'listo'; pintar(); return; }
+      if(r.status === 409){ V.disponible = false; V.motivo = (d && d.motivo) || 'ocupado'; estado = 'listo_para'; pintar(); return; }
+      estado = 'listo_para'; msgError = (lang === 'es' && d && d.error) ? d.error : t('errGen'); pintar();
+    }catch(e){ estado = 'listo_para'; msgError = t('errGen'); pintar(); }
+  }
+  pintar(); cargar();
+</script>
+</body>
+</html>
