@@ -143,13 +143,14 @@ exports.handler = async (event) => {
     const attrs = s.atributos_json || {};
     const esYate = s.type === 'yacht';
 
-    // Car Wash: el servidor vuelve a comprobar la cobertura con la configuración guardada del negocio.
+    // Car Wash y Limpieza: el servidor vuelve a comprobar la cobertura con la configuración guardada del negocio.
     let direccionFinal = direccion;
-    if (s.type === 'carwash') {
+    if (s.type === 'carwash' || s.type === 'cleaning') {
       const zip = texto(d.zip, 10) || zipDeDireccion(direccion);
       if (!/^\d{5}$/.test(zip)) return json(400, { error: 'Falta un código postal de 5 números' });
-      const comp = s.company_id ? await sb(`companies?id=eq.${s.company_id}&select=carwash_zipcodes`) : [];
-      const permitidos = zipsDe(comp && comp[0] && comp[0].carwash_zipcodes);
+      const col = s.type === 'carwash' ? 'carwash_zipcodes' : 'limpieza_zipcodes';
+      const comp = s.company_id ? await sb(`companies?id=eq.${s.company_id}&select=${col}`) : [];
+      const permitidos = zipsDe(comp && comp[0] && comp[0][col]);
       if (permitidos.length > 0 && !permitidos.includes(zip)) {
         console.log('zip-fuera', JSON.stringify({ service_id: s.id, zip }));
         return json(422, { error: 'Por ahora no atendemos en este código postal' });
