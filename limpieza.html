@@ -13,7 +13,13 @@
     --cyan:#00D4FF; --cyan-dim:#00D4FF22; --gold:#FFD166; --text:#F2F5F8; --muted:#8A94A6;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
-  body{background:var(--bg); color:var(--text); font-family:'Manrope', sans-serif; min-height:100vh;}
+  .dir-wrap{position:relative;}
+  .dir-sug{position:absolute; left:0; right:0; top:100%; z-index:20; background:var(--surface); border:1px solid var(--line); border-radius:10px; margin-top:4px; overflow:hidden; box-shadow:0 10px 24px #00000066;}
+  .dir-sug button{display:block; width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--line); color:var(--text); padding:12px 14px; font-family:'Manrope'; font-size:14px; cursor:pointer;}
+  .dir-sug button:last-child{border-bottom:none;}
+  .dir-sug button:hover{background:var(--surface-2);}
+  .dir-sug .google{font-size:11px; color:var(--muted); padding:6px 14px; text-align:right;}
+    body{background:var(--bg); color:var(--text); font-family:'Manrope', sans-serif; min-height:100vh;}
   h1,h2,h3{font-family:'Space Grotesk', sans-serif; letter-spacing:-0.02em;}
   a{color:inherit; text-decoration:none;}
 
@@ -534,6 +540,52 @@
     document.getElementById('btn-reservar').disabled = !TAMANO_ELEGIDO;
   }
 
+  // ===== Sugerencias de dirección (Google, a través de la función del servidor; igual que Car Wash) =====
+  let SESION_DIR = '';
+  let temporizadorDir = null;
+  let ultimaBusquedaDir = 0;
+  function nuevaSesionDir(){ SESION_DIR = 'z' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function cerrarSugerencias(){ const box = document.getElementById('dir-sug'); if(box){ box.style.display = 'none'; box.innerHTML = ''; } }
+  function buscarDireccion(){
+    clearTimeout(temporizadorDir);
+    const texto = document.getElementById('input-direccion').value.trim();
+    if(texto.length < 3){ cerrarSugerencias(); return; }
+    if(!SESION_DIR) nuevaSesionDir();
+    temporizadorDir = setTimeout(async function(){
+      const n = ++ultimaBusquedaDir;
+      try{
+        const r = await fetch('/.netlify/functions/address-suggest?q=' + encodeURIComponent(texto) + '&session=' + SESION_DIR);
+        if(!r.ok) return cerrarSugerencias();   // si falla, el cliente sigue escribiendo a mano
+        const d = await r.json();
+        if(n !== ultimaBusquedaDir) return;      // llegó una búsqueda más nueva
+        const lista = (d && d.sugerencias) || [];
+        const box = document.getElementById('dir-sug');
+        if(!box || lista.length === 0){ cerrarSugerencias(); return; }
+        box.innerHTML = lista.map(function(sg){
+          return '<button type="button" data-id="' + escapeHtml(sg.place_id) + '">' + escapeHtml(sg.texto) + '</button>';
+        }).join('') + '<div class="google">Google</div>';
+        box.querySelectorAll('button').forEach(function(b){
+          b.addEventListener('mousedown', function(e){ e.preventDefault(); elegirDireccion(b.getAttribute('data-id'), b.textContent); });
+        });
+        box.style.display = 'block';
+      }catch(e){ cerrarSugerencias(); }
+    }, 300);
+  }
+  async function elegirDireccion(placeId, textoVisible){
+    cerrarSugerencias();
+    const input = document.getElementById('input-direccion');
+    input.value = textoVisible;
+    try{
+      const r = await fetch('/.netlify/functions/address-suggest?place_id=' + encodeURIComponent(placeId) + '&session=' + SESION_DIR);
+      SESION_DIR = '';
+      if(!r.ok) return;
+      const d = await r.json();
+      if(d.direccion) input.value = d.direccion;
+      // El código postal sale de la dirección elegida; la cobertura se revisa al enviar, como antes
+      if(d.zip){ const z = document.getElementById('input-zip'); if(z) z.value = d.zip; }
+    }catch(e){}
+  }
+
   const bookingState = { nombre:'', telefono:'', email:'', direccion:'', zip:'', fecha:null, hora:'', mes: new Date() };
   let OCUPADOS_MES = [];
 
@@ -665,7 +717,10 @@
       '<div class="field-label">' + t('hora') + ' <span id="hora-hint" style="color:var(--muted); font-weight:400; text-transform:none; letter-spacing:normal;"></span></div>' +
       '<select class="text-input" id="input-hora" disabled><option>' + t('elegirFechaPrimero') + '</option></select>' +
       '<div class="field-label">' + t('direccion') + '</div>' +
-      '<input class="text-input" id="input-direccion" placeholder="' + t('direccionPlaceholder') + '">' +
+      '<div class="dir-wrap">' +
+        '<input class="text-input" id="input-direccion" placeholder="' + t('direccionPlaceholder') + '" autocomplete="off" oninput="buscarDireccion()" onblur="setTimeout(cerrarSugerencias, 200)">' +
+        '<div class="dir-sug" id="dir-sug" style="display:none;"></div>' +
+      '</div>' +
       '<div class="field-label">' + t('zip') + '</div>' +
       '<input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric">' +
       '<div class="field-label">' + t('tuNombre') + '</div>' +
