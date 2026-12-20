@@ -230,6 +230,7 @@
       direccion: 'Dirección donde recibirás el servicio',
       direccionPlaceholder: 'Calle, número, ciudad',
       zip: 'Código postal',
+      zonasAtiende: (z) => `Atiende en: ${z}`,
       tuNombre: 'Tu nombre',
       nombreCompleto: 'Nombre completo',
       tuTelefono: 'Tu teléfono',
@@ -273,6 +274,7 @@
       direccion: 'Address where you will receive the service',
       direccionPlaceholder: 'Street, number, city',
       zip: 'Zip code',
+      zonasAtiende: (z) => `Serves: ${z}`,
       tuNombre: 'Your name',
       nombreCompleto: 'Full name',
       tuTelefono: 'Your phone',
@@ -397,6 +399,8 @@
 
   let SERVICIO = null;
   let COMPANY = null;
+  // ZIP que cubre el negocio (Servicios → zonas). Vacío = atiende cualquier ZIP.
+  function zonasLP(){ const t = (COMPANY && COMPANY.limpieza_zipcodes) || ''; return Array.from(new Set(String(t).split(/[\s,;]+/).map(function(z){ return z.trim(); }).filter(function(z){ return /^\d{5}$/.test(z); }))); }
   let TAMANO_ELEGIDO = null;
   const ADDONS_ELEGIDOS = new Set();
   let HABITACIONES_EXTRA = 0;
@@ -410,7 +414,7 @@
       return;
     }
     try{
-      const query = 'services?companies.limpieza_slug=eq.' + encodeURIComponent(slug) + '&type=eq.cleaning&activo=eq.true&select=*,companies!inner(id,limpieza_business_name,limpieza_logo_url,limpieza_description,limpieza_deposit_type,limpieza_deposit_value,limpieza_stripe_link)';
+      const query = 'services?companies.limpieza_slug=eq.' + encodeURIComponent(slug) + '&type=eq.cleaning&activo=eq.true&select=*,companies!inner(id,limpieza_business_name,limpieza_logo_url,limpieza_description,limpieza_deposit_type,limpieza_deposit_value,limpieza_stripe_link,limpieza_zipcodes)';
       const services = await cachedApi(query, 120);
       if(!services || !services.length){
         document.getElementById('loading').style.display = 'none';
@@ -789,7 +793,8 @@
         '<div class="dir-sug" id="dir-sug" style="display:none;"></div>' +
       '</div>' +
       '<div class="field-label">' + t('zip') + '</div>' +
-      '<input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric">' +
+      '<input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric" maxlength="5">' +
+      (zonasLP().length ? '<div class="zonas-lp" style="font-size:12px;opacity:.75;margin-top:6px;">' + escapeHtml(t('zonasAtiende', zonasLP().join(', '))) + '</div>' : '') +
       '<div class="field-label">' + t('tuNombre') + '</div>' +
       '<input class="text-input" id="input-nombre" placeholder="' + t('nombreCompleto') + '">' +
       '<div class="field-label">' + t('tuTelefono') + '</div>' +
@@ -864,8 +869,9 @@
     if(!bookingState.direccion){ errBox.innerHTML = '<div class="form-error">' + t('errDireccion') + '</div>'; return; }
     if(!bookingState.zip){ errBox.innerHTML = '<div class="form-error">' + t('errZip') + '</div>'; return; }
 
-    if(COMPANY.limpieza_zipcodes && COMPANY.limpieza_zipcodes.trim()){
-      const zipsPermitidos = COMPANY.limpieza_zipcodes.split(',').map(function(z){ return z.trim(); }).filter(Boolean);
+    if(!/^\d{5}$/.test(bookingState.zip)){ errBox.innerHTML = '<div class="form-error">' + t('errZip') + '</div>'; return; }
+    if(zonasLP().length){
+      const zipsPermitidos = zonasLP();
       if(zipsPermitidos.length > 0 && zipsPermitidos.indexOf(bookingState.zip) === -1){
         errBox.innerHTML = '<div class="form-error">' + t('errZipFuera', escapeHtml(bookingState.zip), escapeHtml(zipsPermitidos.join(', '))) + '</div>';
         return;
@@ -902,6 +908,7 @@
           service_id: SERVICIO.id,
           fecha_hora: fechaCompleta.toISOString(),
           direccion: bookingState.direccion + ' (' + bookingState.zip + ')',
+          zip: bookingState.zip,
           precio_total: r.total,
           duracion_min: r.duracion,
           notas: tamanoLabel + (addonsLabel ? ' + ' + addonsLabel : '') + ' · Reserva desde la web',
@@ -913,7 +920,9 @@
       if(!res.ok){
         let msg = '';
         try{ const j = await res.json(); msg = (j && j.error) || ''; }catch(_){}
-        if(res.status === 409){
+        if(res.status === 422 && currentLang !== 'es'){
+          msg = t('errZipFuera', bookingState.zip, zonasLP().join(', '));
+        } else if(res.status === 409){
           await cargarOcupadosMesLP();
           renderCalendarLP();
           msg = currentLang === 'es' ? 'Ese horario se acaba de ocupar. Elige otro.' : 'That time was just taken. Please choose another.';

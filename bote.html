@@ -187,6 +187,10 @@
   }
   .btn-confirm:disabled{opacity:0.5; cursor:not-allowed;}
   .form-error{color:#FF3B30; font-size:13px; margin-top:10px; text-align:center;}
+  .aviso-enlace{background:rgba(0,212,255,0.10); border:1px solid rgba(0,212,255,0.45); color:var(--text); border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.4; margin:4px 0 14px;}
+  .aviso-enlace b{color:var(--cyan);}
+  .aviso-datos{font-size:12px; color:var(--muted); margin-top:8px;}
+  .aviso-datos button{background:none; border:none; color:var(--cyan); font-size:12px; text-decoration:underline; padding:0; cursor:pointer;}
 
   .confirm-screen{text-align:center; padding:20px 0;}
   .confirm-icon{width:60px; height:60px; border-radius:50%; background:var(--cyan-dim); display:flex; align-items:center; justify-content:center; margin:0 auto 18px;}
@@ -808,6 +812,28 @@
     return precioHoraDia(bookingState.fecha) * bookingState.horas;
   }
 
+  // Datos del cliente guardados SOLO en su teléfono (los mismos de Car Wash y Limpieza).
+  const CLAVE_CLIENTE_Z = 'zenda_cliente_v1';
+  function leerClienteZ(){ try{ const d = JSON.parse(localStorage.getItem(CLAVE_CLIENTE_Z) || 'null'); return d && typeof d === 'object' ? d : null; }catch(e){ return null; } }
+  function guardarClienteZ(){ try{ const prev = leerClienteZ() || {}; localStorage.setItem(CLAVE_CLIENTE_Z, JSON.stringify(Object.assign({}, prev, { nombre: bookingState.nombre || '', telefono: bookingState.telefono || '', email: bookingState.email || '' }))); }catch(e){} }
+  function borrarClienteZ(){
+    try{ localStorage.removeItem(CLAVE_CLIENTE_Z); }catch(e){}
+    bookingState.nombre = ''; bookingState.telefono = ''; bookingState.email = '';
+    ['input-nombre','input-telefono','input-email'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+    const av = document.getElementById('aviso-datos'); if(av) av.remove();
+  }
+  function rellenarClienteZ(){
+    const c = leerClienteZ();
+    if(!c || !c.nombre) return;
+    const poner = (id, v) => { const el = document.getElementById(id); if(el && !el.value && v) el.value = v; };
+    poner('input-nombre', c.nombre); poner('input-telefono', c.telefono); poner('input-email', c.email);
+    const em = document.getElementById('input-email');
+    if(em && !document.getElementById('aviso-datos')){
+      const primer = String(c.nombre).trim().split(/\s+/)[0];
+      em.insertAdjacentHTML('afterend', '<div class="aviso-datos" id="aviso-datos">' + (currentLang === 'es' ? 'Usamos tus datos guardados en este teléfono, ' + escapeHtmlZ(primer) + '. ' : 'We used the details saved on this phone, ' + escapeHtmlZ(primer) + '. ') + '<button type="button" onclick="borrarClienteZ()">' + (currentLang === 'es' ? '¿No eres tú? Borrar mis datos' : 'Not you? Clear my details') + '</button></div>');
+    }
+  }
+
   function abrirModalReserva(){
     bookingState.fecha = null;
     bookingState.horario = null;
@@ -816,6 +842,7 @@
     bookingState.mes = new Date();
     document.getElementById('modal-overlay').classList.add('open');
     renderModalForm();
+    rellenarClienteZ();
     cargarOcupados().then(renderCalendarWeb);
   }
   async function aplicarEnlaceTurno(){
@@ -836,10 +863,17 @@
         return;
       }
       bookingState.fecha = fecha;
-      bookingState.horario = turno;
       bookingState.mes = new Date(y, m - 1, 1);
       renderCalendarWeb();
-      actualizarResumen();
+      elegirSlot(turno);
+      // Aviso claro arriba: el día y el turno del enlace ya quedaron elegidos.
+      const es = currentLang === 'es';
+      const diaTxt = fecha.toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' });
+      const turnoTxt = turno === 'manana' ? (es ? 'Mañana · 9:00 a.m.' : 'Morning · 9:00 AM') : (es ? 'Tarde · 2:00 p.m.' : 'Afternoon · 2:00 PM');
+      const header = document.querySelector('#modal-box .modal-header');
+      if(header && !document.getElementById('aviso-enlace')){
+        header.insertAdjacentHTML('afterend', '<div class="aviso-enlace" id="aviso-enlace">' + (es ? '✅ Te apartamos este turno: ' : '✅ We picked this slot for you: ') + '<b>' + escapeHtmlZ(diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1)) + ' · ' + turnoTxt + '</b>. ' + (es ? 'Está disponible. Revisa tus datos y toca Confirmar reserva.' : 'It is available. Check your details and tap Confirm booking.') + '</div>');
+      }
     }catch(e){}
   }
 
@@ -1087,6 +1121,7 @@
         return;
       }
 
+      guardarClienteZ();
       mostrarConfirmacion(total);
     }catch(e){
       errBox.innerHTML = `<div class="form-error">${t('errGenerico')}</div>`;
