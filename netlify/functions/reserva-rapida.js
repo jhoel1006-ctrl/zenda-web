@@ -122,6 +122,7 @@ async function preparar(q) {
     service_id: svc.id, client_id: prev.client_id || null, fecha_hora: inicio.toISOString(), status: 'Pendiente',
     direccion_o_marina: prev.direccion_o_marina, precio_total: precio, duracion_min: duracion,
     notas: detalle + ' · Reserva rápida desde tu enlace',
+    visto_por_proveedor: false,
     guest_name: prev.guest_name, guest_phone: prev.guest_phone, guest_email: prev.guest_email
   };
   return { vista: { ...base, disponible: !motivo, motivo }, fila, servicio: svc };
@@ -156,8 +157,11 @@ exports.handler = async (event) => {
     const creada = await sb('service_bookings', { method: 'POST', body: p.fila });
     const id = creada && creada[0] && creada[0].id;
     console.log('reserva-rapida-creada', JSON.stringify({ id, service_id: p.servicio.id, provider_id: p.servicio.provider_id }));
-    await avisarProveedor(p.servicio.provider_id, p.servicio.type === 'carwash' ? 'Nueva Reserva de Carwash (Enlace)' : 'Nueva Reserva de Limpieza (Enlace)',
-      [p.servicio.nombre, p.fila.notas.replace(/\s*·.*$/, ''), '$' + p.fila.precio_total.toFixed(2), p.fila.guest_name].filter(Boolean).join(' · '));
+    const cuando = new Date(p.fila.fecha_hora).toLocaleString('es-US', { timeZone: 'America/New_York', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const primerNombre = String(p.fila.guest_name || 'Tu cliente').trim().split(/\s+/)[0];
+    await avisarProveedor(p.servicio.provider_id,
+      '🔗 ' + primerNombre + ' reservó con tu enlace',
+      'Reservó con el enlace que le enviaste. ' + [cuando, p.fila.notas.replace(/\s*·\s*Reserva rápida desde tu enlace\s*$/, ''), '$' + p.fila.precio_total.toFixed(0)].filter(Boolean).join(' · ') + '. Ábrela para confirmarla.');
     return json(200, { ok: true, id: id || null });
   } catch (e) {
     console.log('reserva-rapida error:', e && e.message);
