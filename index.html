@@ -67,7 +67,7 @@
         </div>
         <div class="campo">
           <label for="b-fecha" data-es="Fecha" data-en="Date">Fecha</label>
-          <input id="b-fecha" type="date">
+          <select id="b-fecha"></select>
         </div>
         <button class="btn primario" type="submit" data-es="Buscar" data-en="Search">Buscar</button>
       </div>
@@ -107,7 +107,8 @@
   let rubro = 'yates';
   document.addEventListener('DOMContentLoaded', () => {
     const zc = document.getElementById('b-zip-campo'), zi = document.getElementById('b-zip'), fe = document.getElementById('b-fecha'), er = document.getElementById('b-error');
-    fe.min = Z.hoyMiami();
+    Z.llenarFechas(fe, '');
+    Z.alCambiarIdioma(() => Z.llenarFechas(fe));
     try{ const c = JSON.parse(localStorage.getItem('zenda_cliente_v1') || 'null'); if(c && /^\d{5}$/.test(c.zip || '')) zi.value = c.zip; }catch(e){}
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
       rubro = b.dataset.r;

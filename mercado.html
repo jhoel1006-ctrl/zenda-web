@@ -41,7 +41,7 @@
     </div>
     <div class="campo">
       <label for="f-fecha" data-es="Fecha" data-en="Date">Fecha</label>
-      <input id="f-fecha" name="fecha" type="date">
+      <select id="f-fecha" name="fecha"></select>
     </div>
     <div class="campo" id="campo-extra"></div>
     <button class="btn primario" type="submit" data-es="Buscar" data-en="Search">Buscar</button>
@@ -160,9 +160,11 @@
   document.addEventListener('DOMContentLoaded', () => {
     if(!R.zip) document.getElementById('campo-zip').style.display = 'none';
     const fz = document.getElementById('f-zip'), ff = document.getElementById('f-fecha');
-    fz.value = estado.zip; ff.value = estado.fecha; ff.min = Z.hoyMiami();
+    fz.value = estado.zip; Z.llenarFechas(ff, estado.fecha); estado.fecha = ff.value;
     textos(); Z.aplicar();
-    fz.addEventListener('input', () => { document.getElementById('error-filtros').textContent = ''; });
+    const form = document.getElementById('filtros');
+    fz.addEventListener('input', () => { document.getElementById('error-filtros').textContent = ''; if(/^\d{5}$/.test(fz.value.trim()) && fz.value.trim() !== estado.zip) form.requestSubmit(); });
+    form.addEventListener('change', (e) => { if(e.target.tagName === 'SELECT' && (!R.zip || /^\d{5}$/.test(fz.value.trim()))) form.requestSubmit(); });
     document.getElementById('filtros').addEventListener('submit', (e) => {
       e.preventDefault();
       const zip = fz.value.trim();
@@ -178,8 +180,8 @@
       window.scrollTo({ top: document.getElementById('conteo').offsetTop - 90 });
       cargar();
     });
-    window.addEventListener('popstate', () => { const q2 = new URLSearchParams(location.search); estado = { zip: q2.get('zip') || '', fecha: q2.get('fecha') || '', extra: q2.get(EXTRA.nombre) || '', page: parseInt(q2.get('page'), 10) || 1 }; fz.value = estado.zip; ff.value = estado.fecha; textos(); cargar(); });
-    Z.alCambiarIdioma(() => { textos(); dibujar(); });
+    window.addEventListener('popstate', () => { const q2 = new URLSearchParams(location.search); estado = { zip: q2.get('zip') || '', fecha: q2.get('fecha') || '', extra: q2.get(EXTRA.nombre) || '', page: parseInt(q2.get('page'), 10) || 1 }; fz.value = estado.zip; Z.llenarFechas(ff, estado.fecha); textos(); cargar(); });
+    Z.alCambiarIdioma(() => { Z.llenarFechas(ff); textos(); dibujar(); });
     cargar();
   });
 })();
