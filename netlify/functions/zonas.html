@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-es="Zonas de cobertura — Zenda" data-en="Service areas — Zenda">Zonas de cobertura — Zenda</title>
+<meta name="description" content="Códigos postales donde hay car wash y limpieza en Zenda.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/zenda-base.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zenda">
+<meta property="og:title" content="Zonas — Zenda">
+<meta property="og:description" content="Reserva yates, car wash y limpieza en Miami. Turnos reales, en pocos toques.">
+<meta property="og:image" content="https://zendaapp.app/og-default.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://zendaapp.app/og-default.jpg">
+</head>
+<body data-pagina="">
+<div id="z-nav"></div>
+<main class="texto">
+<h1 data-es="Zonas de cobertura" data-en="Service areas">Zonas de cobertura</h1><p data-es="Estos son los códigos postales donde hoy hay negocios de car wash y limpieza en Zenda. Toca un ZIP para ver quién atiende ahí." data-en="These are the ZIP codes where car wash and cleaning businesses on Zenda operate today. Tap a ZIP to see who serves it.">Estos son los códigos postales donde hoy hay negocios de car wash y limpieza en Zenda. Toca un ZIP para ver quién atiende ahí.</p><h2 data-es="Car Wash" data-en="Car Wash">Car Wash</h2><div class="chips" id="z-carwash" aria-live="polite"></div><p id="z-carwash-todo" class="fecha"></p><h2 data-es="Limpieza" data-en="Cleaning">Limpieza</h2><div class="chips" id="z-limpieza" aria-live="polite"></div><p id="z-limpieza-todo" class="fecha"></p><h2 data-es="Yates" data-en="Yachts">Yates</h2><p data-es="Los yates salen desde su marina; puedes reservar desde cualquier ZIP." data-en="Yachts depart from their marina; you can book from any ZIP.">Los yates salen desde su marina; puedes reservar desde cualquier ZIP.</p></main>
+<div id="z-pie"></div>
+<script src="/zenda-base.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const datos = {};
+  const dibujar = () => ['carwash','limpieza'].forEach(r => {
+    const d = datos[r], box = document.getElementById('z-' + r), todo = document.getElementById('z-' + r + '-todo');
+    if(!d){ box.innerHTML = `<span class="chip">${Z.t('Cargando…','Loading…')}</span>`; return; }
+    if(d.error){ box.innerHTML = `<span class="chip">${Z.t('No se pudo cargar','Could not load')}</span>`; return; }
+    box.innerHTML = d.zonas.length ? d.zonas.map(z => `<a class="chip cyan" style="font-size:13px;padding:6px 12px" href="/${r}?zip=${z.zip}">${z.zip} · ${z.negocios}</a>`).join('') : `<span class="chip">${Z.t('Todavía sin zonas','No areas yet')}</span>`;
+    todo.textContent = d.todaElArea ? Z.t(d.todaElArea + ' negocio(s) atiende(n) toda el área.', d.todaElArea + ' business(es) serve the whole area.') : '';
+  });
+  dibujar(); Z.alCambiarIdioma(dibujar);
+  ['carwash','limpieza'].forEach(r => fetch('/.netlify/functions/marketplace?vista=zonas&rubro=' + r).then(x => x.ok ? x.json() : Promise.reject()).then(d => { datos[r] = d; dibujar(); }).catch(() => { datos[r] = { error: true }; dibujar(); }));
+});
+</script>
+</body>
+</html>
