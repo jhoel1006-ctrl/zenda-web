@@ -17,9 +17,27 @@ exports.handler = async (event) => {
   }
 
   try {
-    const { conductor_id } = JSON.parse(event.body);
-    if (!conductor_id) {
+    const { conductor_id } = JSON.parse(event.body || '{}');
+    if (!conductor_id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conductor_id)) {
       return { statusCode: 400, body: JSON.stringify({ error: 'Falta conductor_id' }) };
+    }
+    if (!SERVICE_KEY || !SUPABASE_URL) {
+      return { statusCode: 500, body: JSON.stringify({ error: 'SUPABASE_URL o SUPABASE_SERVICE_KEY no configurada' }) };
+    }
+    // Seguridad: solo el dueño de esa cuenta, con su sesión iniciada, puede pedir su verificación.
+    const h = event.headers || {};
+    const token = String(h.authorization || h.Authorization || '').replace(/^Bearer\s+/i, '');
+    if (!token) return { statusCode: 401, body: JSON.stringify({ error: 'Inicia sesión para verificar tu identidad.' }) };
+    const ures = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${token}` } });
+    const usuario = ures.ok ? await ures.json() : null;
+    const correo = String((usuario && usuario.email) || '').toLowerCase();
+    if (!correo) return { statusCode: 401, body: JSON.stringify({ error: 'Tu sesión venció. Cierra sesión y vuelve a entrar.' }) };
+    const cres = await fetch(`${SUPABASE_URL}/rest/v1/conductors?id=eq.${encodeURIComponent(conductor_id)}&select=id,email,auth_user_id,verification_status`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } });
+    const cond = ((await cres.json().catch(() => [])) || [])[0];
+    const esDueno = cond && (String(cond.email || '').toLowerCase() === correo || (cond.auth_user_id && cond.auth_user_id === usuario.id));
+    if (!esDueno) return { statusCode: 403, body: JSON.stringify({ error: 'No tienes permiso para esta cuenta.' }) };
+    if (cond.verification_status === 'verificado' || cond.verification_status === 'verified') {
+      return { statusCode: 409, body: JSON.stringify({ error: 'Tu identidad ya está verificada.' }) };
     }
 
     const params = new URLSearchParams();

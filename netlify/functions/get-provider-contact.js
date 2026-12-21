@@ -18,11 +18,19 @@ exports.handler = async (event) => {
   }
 
   const providerId = event.queryStringParameters && event.queryStringParameters.provider_id;
-  if (!providerId) {
-    return { statusCode: 400, body: JSON.stringify({ error: 'Falta provider_id' }) };
+  if (!providerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(providerId)) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'provider_id inválido' }) };
   }
 
   try {
+    // Solo se da el contacto de quien tiene un servicio público activo (no de cualquier conductor o cliente).
+    const pub = await fetch(
+      `${SUPABASE_URL}/rest/v1/services?provider_id=eq.${encodeURIComponent(providerId)}&activo=eq.true&type=in.(yacht,carwash,cleaning)&select=id&limit=1`,
+      { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }
+    ).then(r => r.json()).catch(() => []);
+    if (!Array.isArray(pub) || !pub.length) {
+      return { statusCode: 404, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: null, full_name: null }) };
+    }
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/conductors?id=eq.${encodeURIComponent(providerId)}&select=phone,full_name`,
       { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }

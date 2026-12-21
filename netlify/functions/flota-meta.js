@@ -27,7 +27,7 @@ exports.handler = async (event) => {
   try {
     const url =
       `${SUPABASE_URL}/rest/v1/services?companies.company_slug=eq.${encodeURIComponent(slug)}` +
-      `&type=eq.yacht&activo=eq.true` +
+      `&type=eq.yacht&activo=eq.true&order=created_at.asc` +
       `&select=*,companies!inner(id,yacht_business_name,yacht_logo_url)`;
 
     const res = await fetch(url, {
@@ -38,11 +38,15 @@ exports.handler = async (event) => {
     let empresa = null;
     let logo = null;
     let cantidad = 0;
+    let fotoYate = null;
 
     if (boats && boats.length) {
       empresa = boats[0].companies.yacht_business_name;
       logo = boats[0].companies.yacht_logo_url;
       cantidad = boats.length;
+      // Vista previa del enlace: la primera foto de sus yates (antes salía el logo o la imagen genérica).
+      const conFoto = boats.find(b => b.atributos_json && Array.isArray(b.atributos_json.fotos) && /^https:\/\//.test(b.atributos_json.fotos[0] || ''));
+      if (conFoto) fotoYate = conFoto.atributos_json.fotos[0];
     } else {
       // Puede que la flota exista pero no tenga yates activos todavía — revisamos companies directo
       const companyRes = await fetch(
@@ -58,7 +62,7 @@ exports.handler = async (event) => {
     }
 
     empresa = empresa || 'Flota';
-    const image = logo || FALLBACK_IMAGE;
+    const image = fotoYate || logo || FALLBACK_IMAGE;
     const title = `${empresa} — Flota de Yates | Zenda`;
     const description =
       cantidad > 0
