@@ -47,7 +47,11 @@ exports.handler = async (event) => {
     const a = b.atributos_json || {};
     const nombreBote = a.nombre_bote || b.nombre;
     const empresa = (b.companies && b.companies.yacht_business_name) || 'Zenda';
-    const foto = (a.fotos && a.fotos[0]) || FALLBACK_IMAGE;
+    // Enlace de un yate: su foto. Sin fotos: el logo de la empresa. Sin nada: Zenda.
+    const logoEmp = b.companies && httpsOk(b.companies.yacht_logo_url);
+    const fotoY = httpsOk(a.fotos && a.fotos[0]);
+    const foto = fotoY || logoEmp || FALLBACK_IMAGE;
+    const tarjeta = !fotoY && logoEmp ? 'summary' : 'summary_large_image';
 
     const title = `${nombreBote} — Zenda Yates`;
 
@@ -61,7 +65,7 @@ exports.handler = async (event) => {
 
     const pageUrl = `${SITE_URL}/bote/${encodeURIComponent(slug)}`;
 
-    html = injectMeta(html, { title, description, image: foto, url: pageUrl });
+    html = injectMeta(html, { title, description, image: foto, url: pageUrl, tarjeta });
 
     // Bonus para SEO: el nombre del bote queda en el HTML crudo desde el servidor,
     // no solo después de que corra el JS del cliente.
@@ -77,7 +81,7 @@ exports.handler = async (event) => {
   }
 };
 
-function injectMeta(html, { title, description, image, url }) {
+function injectMeta(html, { title, description, image, url, tarjeta }) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
 
   const metaTags = `
@@ -86,7 +90,7 @@ function injectMeta(html, { title, description, image, url }) {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${image}">
   <meta property="og:url" content="${url}">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:card" content="${tarjeta || 'summary_large_image'}">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${image}">
@@ -111,3 +115,6 @@ function respond(html) {
     body: html
   };
 }
+
+// Solo se usan imágenes https (las de Supabase Storage lo son).
+function httpsOk(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }

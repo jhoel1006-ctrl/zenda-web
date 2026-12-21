@@ -44,7 +44,7 @@ exports.handler = async (event) => {
       empresa = boats[0].companies.yacht_business_name;
       logo = boats[0].companies.yacht_logo_url;
       cantidad = boats.length;
-      // Vista previa del enlace: la primera foto de sus yates (antes salía el logo o la imagen genérica).
+      // Si la empresa no tiene logo, se usa la primera foto de sus yates.
       const conFoto = boats.find(b => b.atributos_json && Array.isArray(b.atributos_json.fotos) && /^https:\/\//.test(b.atributos_json.fotos[0] || ''));
       if (conFoto) fotoYate = conFoto.atributos_json.fotos[0];
     } else {
@@ -62,7 +62,9 @@ exports.handler = async (event) => {
     }
 
     empresa = empresa || 'Flota';
-    const image = fotoYate || logo || FALLBACK_IMAGE;
+    // Vista previa del enlace de la empresa: su logo. Sin logo: foto de un yate. Sin nada: Zenda.
+    const image = httpsOk(logo) || httpsOk(fotoYate) || FALLBACK_IMAGE;
+    const tarjeta = httpsOk(logo) ? 'summary' : 'summary_large_image';
     const title = `${empresa} — Flota de Yates | Zenda`;
     const description =
       cantidad > 0
@@ -70,7 +72,7 @@ exports.handler = async (event) => {
         : `Reserva yates con ${empresa} en Zenda.`;
     const pageUrl = `${SITE_URL}/flota/${encodeURIComponent(slug)}`;
 
-    html = injectMeta(html, { title, description, image, url: pageUrl });
+    html = injectMeta(html, { title, description, image, url: pageUrl, tarjeta });
 
     html = html.replace(
       '<h1 id="company-name">Flota</h1>',
@@ -83,7 +85,7 @@ exports.handler = async (event) => {
   }
 };
 
-function injectMeta(html, { title, description, image, url }) {
+function injectMeta(html, { title, description, image, url, tarjeta }) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
 
   const metaTags = `
@@ -92,7 +94,7 @@ function injectMeta(html, { title, description, image, url }) {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${image}">
   <meta property="og:url" content="${url}">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:card" content="${tarjeta || 'summary_large_image'}">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${image}">
@@ -117,3 +119,6 @@ function respond(html) {
     body: html
   };
 }
+
+// Solo se usan imágenes https (las de Supabase Storage lo son).
+function httpsOk(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }

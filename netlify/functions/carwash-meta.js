@@ -40,13 +40,14 @@ exports.handler = async (event) => {
 
     const company = services[0].companies;
     const empresa = company.carwash_business_name || 'Carwash';
-    const image = company.carwash_logo_url || FALLBACK_IMAGE;
+    const image = httpsOk(company.carwash_logo_url) || FALLBACK_IMAGE;
+    const tarjeta = httpsOk(company.carwash_logo_url) ? 'summary' : 'summary_large_image';
 
     const title = `${empresa} — Carwash Móvil | Zenda`;
     const description = `${empresa} · Lavado y detailing móvil a domicilio. Standard, Advanced y Full Detailing — reserva en línea en Zenda.`;
     const pageUrl = `${SITE_URL}/carwash/${encodeURIComponent(slug)}`;
 
-    html = injectMeta(html, { title, description, image, url: pageUrl });
+    html = injectMeta(html, { title, description, image, url: pageUrl, tarjeta });
 
     html = html.replace(
       '<h1 id="company-name">Carwash</h1>',
@@ -59,7 +60,7 @@ exports.handler = async (event) => {
   }
 };
 
-function injectMeta(html, { title, description, image, url }) {
+function injectMeta(html, { title, description, image, url, tarjeta }) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
 
   const metaTags = `
@@ -68,7 +69,7 @@ function injectMeta(html, { title, description, image, url }) {
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${image}">
   <meta property="og:url" content="${url}">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:card" content="${tarjeta || 'summary_large_image'}">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${image}">
@@ -93,3 +94,6 @@ function respond(html) {
     body: html
   };
 }
+
+// Solo se usan imágenes https (las de Supabase Storage lo son).
+function httpsOk(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }

@@ -20,4 +20,4 @@
 /bote/*      /bote.html      200
 /carwash/*   /carwash.html   200
 /limpieza/*  /limpieza.html  200
-/reserva   /reserva.html   200
+/reserva   /.netlify/functions/reserva-meta   200
