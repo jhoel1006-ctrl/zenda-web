@@ -112,6 +112,16 @@
   .summary-box .det{font-size:13px; color:var(--muted); margin-top:4px;}
   .btn-confirm{width:100%; background:var(--cyan); color:#04121A; font-weight:700; font-size:15px; padding:16px; border-radius:12px; margin-top:20px; border:none; cursor:pointer;}
   .btn-confirm:disabled{opacity:0.5; cursor:not-allowed;}
+  .zip-gate{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px; margin-top:10px;}
+  .zip-gate h3{font-size:18px; margin-bottom:6px;}
+  .zip-gate p{color:var(--muted); font-size:14px; margin-bottom:14px;}
+  .zip-row{display:flex; gap:10px;}
+  .zip-row .text-input{flex:1; font-size:18px; letter-spacing:2px;}
+  .zip-btn{background:var(--cyan); color:#04121A; border:none; border-radius:10px; padding:0 18px; font-weight:800; font-family:'Manrope'; font-size:15px; cursor:pointer;}
+  .zip-msg{margin-top:12px; font-size:14px; font-weight:700;}
+  .zip-msg.fuera{color:#FF6B5B;} .zip-msg.ok{color:var(--cyan);}
+  .zip-ok{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:10px 0 6px; font-size:14px;}
+  .zip-ok button{background:none; border:none; color:var(--cyan); font-weight:700; cursor:pointer; font-family:'Manrope'; font-size:14px;}
   .form-error{color:#FF3B30; font-size:13px; margin-top:10px; text-align:center;}
   .confirm-screen{text-align:center; padding:20px 0;}
   .confirm-icon{width:60px; height:60px; border-radius:50%; background:var(--cyan-dim); display:flex; align-items:center; justify-content:center; margin:0 auto 18px;}
@@ -168,6 +178,20 @@
   <div id="error" class="error" style="display:none;"><span id="error-text">No se encontró este proveedor.</span></div>
 
   <div id="content" style="display:none;">
+    <div class="zip-gate" id="zip-gate">
+      <h3 id="zip-gate-title">¿Dónde será la limpieza?</h3>
+      <p id="zip-gate-sub">Escribe el código postal de la casa o apartamento que vamos a limpiar.</p>
+      <div class="zip-row">
+        <input class="text-input" id="zip-gate-input" inputmode="numeric" maxlength="5" placeholder="33165" autocomplete="postal-code">
+        <button class="zip-btn" id="zip-gate-btn" onclick="validarZipGate()">Continuar</button>
+      </div>
+      <div class="zip-msg" id="zip-gate-msg"></div>
+    </div>
+    <div class="zip-ok" id="zip-ok" style="display:none;">
+      <span id="zip-ok-text"></span>
+      <button onclick="cambiarZip()" id="zip-ok-btn">Cambiar</button>
+    </div>
+    <div id="after-zip" style="display:none;">
     <div class="section-title" id="title-tamano">Elige el tamaño de tu apartamento</div>
     <div class="size-grid" id="size-grid"></div>
 
@@ -196,6 +220,7 @@
         <div class="amt" id="summary-amt">$0</div>
       </div>
       <button class="btn-reservar-bar" id="btn-reservar" disabled>Reservar</button>
+    </div>
     </div>
   </div>
 </main>
@@ -231,6 +256,14 @@
       direccionPlaceholder: 'Calle, número, ciudad',
       zip: 'Código postal',
       zonasAtiende: (z) => `Atiende en: ${z}`,
+      zipTitulo: '¿Dónde será la limpieza?',
+      zipSub: 'Escribe el código postal de la casa o apartamento que vamos a limpiar.',
+      zipBtn: 'Continuar',
+      zipInvalido: 'Escribe un código postal de 5 números.',
+      zipFuera: 'Por ahora no atendemos en este código postal.',
+      zipFueraZonas: (z) => `Por ahora no atendemos en este código postal. Atendemos en: ${z}`,
+      zipOk: (z) => `Limpieza en el código postal ${z}`,
+      zipCambiar: 'Cambiar',
       tuNombre: 'Tu nombre',
       nombreCompleto: 'Nombre completo',
       tuTelefono: 'Tu teléfono',
@@ -275,6 +308,14 @@
       direccionPlaceholder: 'Street, number, city',
       zip: 'Zip code',
       zonasAtiende: (z) => `Serves: ${z}`,
+      zipTitulo: 'Where is the cleaning?',
+      zipSub: 'Enter the zip code of the home or apartment we will clean.',
+      zipBtn: 'Continue',
+      zipInvalido: 'Enter a 5-digit zip code.',
+      zipFuera: "We don't serve this zip code yet.",
+      zipFueraZonas: (z) => `We don't serve this zip code yet. We serve: ${z}`,
+      zipOk: (z) => `Cleaning at zip code ${z}`,
+      zipCambiar: 'Change',
       tuNombre: 'Your name',
       nombreCompleto: 'Full name',
       tuTelefono: 'Your phone',
@@ -321,6 +362,11 @@
     document.getElementById('title-addons').textContent = t('titleAddons');
     document.getElementById('summary-lbl').textContent = t('total');
     document.getElementById('btn-reservar').textContent = t('reservar');
+    document.getElementById('zip-gate-title').textContent = t('zipTitulo');
+    document.getElementById('zip-gate-sub').textContent = t('zipSub');
+    document.getElementById('zip-gate-btn').textContent = t('zipBtn');
+    document.getElementById('zip-ok-btn').textContent = t('zipCambiar');
+    if(ZIP_ELEGIDO) document.getElementById('zip-ok-text').textContent = t('zipOk', ZIP_ELEGIDO);
   }
 
   function setLang(lang){
@@ -399,6 +445,59 @@
 
   let SERVICIO = null;
   let COMPANY = null;
+  // ===== Cobertura por ZIP (igual que Car Wash): se pide al abrir el enlace =====
+  let ZIP_ELEGIDO = '';
+  function zipCubierto(zip){
+    if(!/^\d{5}$/.test(zip)) return false;
+    const lista = zonasLP();
+    return lista.length === 0 || lista.indexOf(zip) !== -1;
+  }
+  function mensajeZipFuera(){ return zonasLP().length ? t('zipFueraZonas', zonasLP().join(', ')) : t('zipFuera'); }
+  function mostrarZipAceptado(zip){
+    ZIP_ELEGIDO = zip;
+    try{ sessionStorage.setItem('zenda_lp_zip_' + getSlugFromPath(), zip); }catch(e){}
+    document.getElementById('zip-gate').style.display = 'none';
+    document.getElementById('zip-ok').style.display = 'flex';
+    document.getElementById('zip-ok-text').textContent = t('zipOk', zip);
+    document.getElementById('after-zip').style.display = 'block';
+  }
+  function validarZipGate(){
+    const input = document.getElementById('zip-gate-input');
+    const msg = document.getElementById('zip-gate-msg');
+    const zip = input.value.replace(/[^0-9]/g, '').slice(0, 5);
+    input.value = zip;
+    msg.className = 'zip-msg';
+    if(zip.length !== 5){ msg.textContent = t('zipInvalido'); msg.classList.add('fuera'); return; }
+    if(!zipCubierto(zip)){ msg.textContent = mensajeZipFuera(); msg.classList.add('fuera'); document.getElementById('after-zip').style.display = 'none'; return; }
+    msg.textContent = '';
+    mostrarZipAceptado(zip);
+  }
+  function cambiarZip(){
+    ZIP_ELEGIDO = '';
+    try{ sessionStorage.removeItem('zenda_lp_zip_' + getSlugFromPath()); }catch(e){}
+    cerrarModal();
+    document.getElementById('after-zip').style.display = 'none';
+    document.getElementById('zip-ok').style.display = 'none';
+    document.getElementById('zip-gate').style.display = 'block';
+    document.getElementById('zip-gate-msg').textContent = '';
+    const input = document.getElementById('zip-gate-input');
+    input.value = ''; input.focus();
+  }
+  // Dentro del formulario: si el cliente cambia el ZIP, se vuelve a revisar
+  function validarZipModal(){
+    const input = document.getElementById('input-zip');
+    const msg = document.getElementById('zip-modal-msg');
+    const btn = document.getElementById('btn-confirmar');
+    if(!input || !msg || !btn) return;
+    const zip = input.value.replace(/[^0-9]/g, '').slice(0, 5);
+    if(input.value !== zip) input.value = zip;
+    msg.textContent = ''; msg.className = 'zip-msg';
+    if(zip.length < 5){ btn.disabled = true; return; }
+    if(!zipCubierto(zip)){ msg.textContent = mensajeZipFuera(); msg.classList.add('fuera'); btn.disabled = true; return; }
+    btn.disabled = false;
+    if(zip !== ZIP_ELEGIDO){ ZIP_ELEGIDO = zip; document.getElementById('zip-ok-text').textContent = t('zipOk', zip); try{ sessionStorage.setItem('zenda_lp_zip_' + getSlugFromPath(), zip); }catch(e){} }
+  }
+
   // ZIP que cubre el negocio (Servicios → zonas). Vacío = atiende cualquier ZIP.
   function zonasLP(){ const t = (COMPANY && COMPANY.limpieza_zipcodes) || ''; return Array.from(new Set(String(t).split(/[\s,;]+/).map(function(z){ return z.trim(); }).filter(function(z){ return /^\d{5}$/.test(z); }))); }
   let TAMANO_ELEGIDO = null;
@@ -444,8 +543,14 @@
       document.getElementById('content').style.display = 'block';
 
       document.getElementById('btn-reservar').addEventListener('click', abrirReserva);
+      document.getElementById('zip-gate-input').addEventListener('keydown', function(e){ if(e.key === 'Enter') validarZipGate(); });
+      let zipGuardado = '';
+      try{ zipGuardado = sessionStorage.getItem('zenda_lp_zip_' + slug) || ''; }catch(e){}
+      if(ENLACE.zip && zipCubierto(ENLACE.zip)) zipGuardado = ENLACE.zip;   // el ZIP del enlace pasa directo
+      if(zipGuardado && zipCubierto(zipGuardado)) mostrarZipAceptado(zipGuardado);
+      else if(ENLACE.zip){ document.getElementById('zip-gate-input').value = ENLACE.zip; validarZipGate(); }
       // Enlace directo: tamaño elegido y, si trae fecha, se abre la reserva lista para confirmar
-      const tamOk = ENLACE.tam && ((SERVICIO.atributos_json || {}).tamanos_activos || []).indexOf(ENLACE.tam) !== -1;
+      const tamOk = ZIP_ELEGIDO && ENLACE.tam && ((SERVICIO.atributos_json || {}).tamanos_activos || []).indexOf(ENLACE.tam) !== -1;
       if(tamOk) elegirTamano(ENLACE.tam);
       if(tamOk && fechaEnlaceZ()) abrirReserva();
     }catch(e){
@@ -665,8 +770,8 @@
     bookingState.mes = new Date();
     document.getElementById('modal-overlay').classList.add('open');
     renderModalReserva();
-    if(ENLACE.zip){ const z = document.getElementById('input-zip'); if(z && !z.value) z.value = ENLACE.zip; }
     rellenarClienteZ();
+    if(ZIP_ELEGIDO){ const z = document.getElementById('input-zip'); if(z) z.value = ZIP_ELEGIDO; }
     cargarOcupadosMesLP().then(function(){ renderCalendarLP(); return aplicarFechaHoraEnlaceZ(renderCalendarLP, actualizarHorasDisponibles); });
   }
 
@@ -793,7 +898,8 @@
         '<div class="dir-sug" id="dir-sug" style="display:none;"></div>' +
       '</div>' +
       '<div class="field-label">' + t('zip') + '</div>' +
-      '<input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric" maxlength="5">' +
+      '<input class="text-input" id="input-zip" placeholder="Ej: 33165" inputmode="numeric" maxlength="5" value="' + escapeHtml(ZIP_ELEGIDO) + '" oninput="validarZipModal()">' +
+      '<div class="zip-msg" id="zip-modal-msg"></div>' +
       (zonasLP().length ? '<div class="zonas-lp" style="font-size:12px;opacity:.75;margin-top:6px;">' + escapeHtml(t('zonasAtiende', zonasLP().join(', '))) + '</div>' : '') +
       '<div class="field-label">' + t('tuNombre') + '</div>' +
       '<input class="text-input" id="input-nombre" placeholder="' + t('nombreCompleto') + '">' +
