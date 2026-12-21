@@ -14,7 +14,9 @@ exports.handler = async (event) => {
   // Links públicos (Open Graph): el dominio principal del sitio.
   const SITE_URL = process.env.URL || ORIGEN;
   const FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
-  const slug = event.queryStringParameters && event.queryStringParameters.slug;
+  // El nombre de la empresa/yate viene en la dirección (/limpieza/NOMBRE). Al redirigir, Netlify
+  // no siempre pasa ?slug=, así que también se lee de la ruta original.
+  const slug = slugDeRuta(event, 'limpieza');
 
   const templateRes = await fetch(`${ORIGEN}/limpieza.html`);
   let html = await templateRes.text();
@@ -99,3 +101,15 @@ function respond(html) {
 
 // Solo se usan imágenes https (las de Supabase Storage lo son).
 function httpsOk(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }
+
+function slugDeRuta(event, seccion) {
+  const q = event.queryStringParameters || {};
+  if (q.slug) return String(q.slug);
+  const rutas = [event.path || ''];
+  try { if (event.rawUrl) rutas.push(new URL(event.rawUrl).pathname); } catch (e) {}
+  for (const ruta of rutas) {
+    const m = ruta.match(new RegExp('^/' + seccion + '/([^/?#]+)'));
+    if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+  }
+  return null;
+}
