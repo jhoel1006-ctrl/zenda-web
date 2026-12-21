@@ -190,9 +190,7 @@
   }
 
   function escapeHtml(str){
-    const d = document.createElement('div');
-    d.textContent = str || '';
-    return d.innerHTML;
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
 
   // Vuelve a pintar la pantalla completa usando los últimos datos cargados
@@ -258,8 +256,8 @@
           <div class="card-body">
             <h3>${escapeHtml(nombreBote)}</h3>
             ${marcaModelo ? `<div class="meta">${escapeHtml(marcaModelo)}</div>` : ''}
-            <div class="meta">${a.capacidad ? a.capacidad + ' ' + t('personas') : ''}</div>
-            <div class="price">$${b.precio_base}<span>${t('hora')}</span></div>
+            <div class="meta">${Number(a.capacidad) ? Number(a.capacidad) + ' ' + t('personas') : ''}</div>
+            <div class="price">$${Number(b.precio_base) || 0}<span>${t('hora')}</span></div>
             <div class="cta">${t('cta')}</div>
           </div>
         </a>

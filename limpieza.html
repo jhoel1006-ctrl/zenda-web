@@ -391,10 +391,10 @@
     return String(str || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
 
+  // Solo enlaces de pago https (evita enlaces javascript: puestos en el perfil del negocio).
+  function urlPagoSegura(u){ try{ const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; }catch(e){ return ''; } }
   function escapeHtml(str){
-    const d = document.createElement('div');
-    d.textContent = str || '';
-    return d.innerHTML;
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
 
   let SERVICIO = null;
@@ -951,7 +951,7 @@
       const monto = COMPANY.limpieza_deposit_type === 'percent' ? (total * COMPANY.limpieza_deposit_value / 100).toFixed(2) : COMPANY.limpieza_deposit_value;
       depositoHtml = '' +
         '<div class="deposit-box">' + t('depositoTexto', monto) + '</div>' +
-        (COMPANY.limpieza_stripe_link ? '<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="' + COMPANY.limpieza_stripe_link + '" target="_blank" rel="noopener">' + t('pagarDeposito') + '</a>' : '');
+        (urlPagoSegura(COMPANY.limpieza_stripe_link) ? '<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="' + escapeHtml(urlPagoSegura(COMPANY.limpieza_stripe_link)) + '" target="_blank" rel="noopener">' + t('pagarDeposito') + '</a>' : '');
     }
     box.innerHTML = '' +
       '<div class="confirm-screen">' +

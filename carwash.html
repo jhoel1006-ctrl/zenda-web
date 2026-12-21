@@ -393,10 +393,10 @@
     return String(str || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
 
+  // Solo enlaces de pago https (evita enlaces javascript: puestos en el perfil del negocio).
+  function urlPagoSegura(u){ try{ const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; }catch(e){ return ''; } }
   function escapeHtml(str){
-    const d = document.createElement('div');
-    d.textContent = str || '';
-    return d.innerHTML;
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
 
   // ===== Cobertura por ZIP: vacío = el negocio atiende cualquier código postal =====
@@ -820,7 +820,7 @@
       </div>
 
       <div class="field-label">${t('zip')}</div>
-      <input class="text-input" id="input-zip" placeholder="Ej: 33126" inputmode="numeric" maxlength="5" value="${ZIP_ELEGIDO}" oninput="validarZipModal()">
+      <input class="text-input" id="input-zip" placeholder="Ej: 33126" inputmode="numeric" maxlength="5" value="${escapeHtml(ZIP_ELEGIDO)}" oninput="validarZipModal()">
       <div class="zip-msg" id="zip-modal-msg"></div>
 
       <div class="field-label">${t('tuNombre')}</div>
@@ -978,7 +978,7 @@
         <div class="deposit-box">
           ${t('depositoTexto', monto)}
         </div>
-        ${company.carwash_stripe_link ? `<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="${company.carwash_stripe_link}" target="_blank" rel="noopener">${t('pagarDeposito')}</a>` : ''}
+        ${urlPagoSegura(company.carwash_stripe_link) ? `<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="${escapeHtml(urlPagoSegura(company.carwash_stripe_link))}" target="_blank" rel="noopener">${t('pagarDeposito')}</a>` : ''}
       `;
     }
     box.innerHTML = `

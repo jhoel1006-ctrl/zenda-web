@@ -638,7 +638,7 @@
 
       const gallery = document.getElementById('gallery-scroll');
       if(a.fotos && a.fotos.length){
-        gallery.innerHTML = a.fotos.map(f => `<img src="${f}" alt="${nombreBote}">`).join('');
+        gallery.innerHTML = a.fotos.filter(f => /^https:\/\//.test(String(f))).map(f => `<img src="${escapeHtmlZ(f)}" alt="${escapeHtmlZ(nombreBote)}">`).join('');
         inicializarGaleria(a.fotos.length);
       } else {
         gallery.innerHTML = `<div class="gallery-ph"><svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.6"><circle cx="12" cy="5" r="2"/><line x1="12" y1="7" x2="12" y2="21"/><path d="M5 12a7 7 0 0 0 7 9 7 7 0 0 0 7-9"/></svg></div>`;
@@ -991,13 +991,13 @@
       </div>
 
       <div class="field-label">${t('tuNombre')}</div>
-      <input class="text-input" id="input-nombre" placeholder="${t('nombreCompleto')}" value="${bookingState.nombre}">
+      <input class="text-input" id="input-nombre" placeholder="${t('nombreCompleto')}" value="${escapeHtmlZ(bookingState.nombre || '')}">
 
       <div class="field-label">${t('tuTelefono')}</div>
-      <input class="text-input" id="input-telefono" placeholder="Ej: +1 786 555 1234" value="${bookingState.telefono}">
+      <input class="text-input" id="input-telefono" placeholder="Ej: +1 786 555 1234" value="${escapeHtmlZ(bookingState.telefono || '')}">
 
       <div class="field-label">${t('tuCorreo')}</div>
-      <input class="text-input" id="input-email" type="email" placeholder="tucorreo@ejemplo.com" value="${bookingState.email}">
+      <input class="text-input" id="input-email" type="email" placeholder="tucorreo@ejemplo.com" value="${escapeHtmlZ(bookingState.email || '')}">
       <div style="color:var(--muted); font-size:12px; margin-top:6px;">${currentLang === 'es' ? 'Para enviarte el recibo de tu pago' : 'To send you your payment receipt'}</div>
 
       <div class="summary-box">
@@ -1098,6 +1098,8 @@
     }
   }
 
+  // Solo enlaces de pago https (evita enlaces javascript: puestos en el perfil del negocio).
+  function urlPagoSegura(u){ try{ const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; }catch(e){ return ''; } }
   function escapeHtmlZ(str){
     return String(str || '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
   }
@@ -1169,7 +1171,7 @@
     const marinaHtml = a.marina ? `
       <div style="background:var(--surface-2); border-radius:12px; padding:16px; margin-top:20px; text-align:left;">
         <div style="font-size:11px; color:var(--muted); text-transform:uppercase; font-weight:700; margin-bottom:4px;">${t('presentateEn')}</div>
-        <div style="font-size:16px; font-weight:700;">${a.marina}</div>
+        <div style="font-size:16px; font-weight:700;">${escapeHtmlZ(a.marina)}</div>
       </div>
     ` : '';
     let depositoHtml = '';
@@ -1182,7 +1184,7 @@
         <div class="deposit-box" style="text-align:left; margin-top:24px;">
           ${textoDeposito}
         </div>
-        ${a.stripe_link ? `<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="${a.stripe_link}" target="_blank" rel="noopener">${t('pagarDeposito')}</a>` : ''}
+        ${urlPagoSegura(a.stripe_link) ? `<a class="btn-confirm" style="display:block; text-align:center; text-decoration:none;" href="${escapeHtmlZ(urlPagoSegura(a.stripe_link))}" target="_blank" rel="noopener">${t('pagarDeposito')}</a>` : ''}
       `;
     }
     box.innerHTML = `
