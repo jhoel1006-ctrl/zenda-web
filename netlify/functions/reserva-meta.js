@@ -43,16 +43,19 @@ exports.handler = async (event) => {
     } catch (e) { /* si falla, queda la vista previa de Zenda */ }
   }
 
+  const pageUrl = `${SITE_URL}/reserva`;
+  const img = imagenLigera(image, tarjeta, pageUrl);
+  const medidas = img.w ? `\n  <meta property="og:image:width" content="${img.w}">\n  <meta property="og:image:height" content="${img.h}">\n  <meta property="og:image:type" content="image/jpeg">` : '';
   html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
   html = html.replace('</head>', `
   <meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
-  <meta property="og:image" content="${escapeHtml(image)}">
+  <meta property="og:image" content="${escapeHtml(img.url)}">${medidas}
   <meta name="twitter:card" content="${tarjeta}">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="${escapeHtml(image)}">
+  <meta name="twitter:image" content="${escapeHtml(img.url)}">
 </head>`);
   return {
     statusCode: 200,
@@ -64,4 +67,15 @@ exports.handler = async (event) => {
 function httpsOk(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }
 function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// WhatsApp no muestra imágenes pesadas. Las fotos y logos de Supabase se mandan
+// achicadas por el Image CDN de Netlify (cuadrado para logos, horizontal para fotos).
+function imagenLigera(image, tarjeta, pageUrl) {
+  const cuadrada = tarjeta === 'summary';
+  const w = cuadrada ? 600 : 1200, h = cuadrada ? 600 : 630;
+  if (typeof image !== 'string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(image)) return { url: image, w: null, h: null };
+  let base = 'https://zendaapp.app';
+  try { base = new URL(pageUrl).origin; } catch (e) {}
+  return { url: `${base}/.netlify/images?url=${encodeURIComponent(image)}&w=${w}&h=${h}&fit=cover&fm=jpg&q=78`, w, h };
 }

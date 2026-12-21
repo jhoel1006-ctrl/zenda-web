@@ -89,17 +89,19 @@ exports.handler = async (event) => {
 
 function injectMeta(html, { title, description, image, url, tarjeta }) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  const img = imagenLigera(image, tarjeta, url);
+  const medidas = img.w ? `\n  <meta property="og:image:width" content="${img.w}">\n  <meta property="og:image:height" content="${img.h}">\n  <meta property="og:image:type" content="image/jpeg">` : '';
 
   const metaTags = `
   <meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
-  <meta property="og:image" content="${image}">
+  <meta property="og:image" content="${escapeHtml(img.url)}">${medidas}
   <meta property="og:url" content="${url}">
   <meta name="twitter:card" content="${tarjeta || 'summary_large_image'}">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="${image}">
+  <meta name="twitter:image" content="${escapeHtml(img.url)}">
   <meta name="description" content="${escapeHtml(description)}">
 `;
 
@@ -135,4 +137,15 @@ function slugDeRuta(event, seccion) {
     if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
   }
   return null;
+}
+
+// WhatsApp no muestra imágenes pesadas. Las fotos y logos de Supabase se mandan
+// achicadas por el Image CDN de Netlify (cuadrado para logos, horizontal para fotos).
+function imagenLigera(image, tarjeta, pageUrl) {
+  const cuadrada = tarjeta === 'summary';
+  const w = cuadrada ? 600 : 1200, h = cuadrada ? 600 : 630;
+  if (typeof image !== 'string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(image)) return { url: image, w: null, h: null };
+  let base = 'https://zendaapp.app';
+  try { base = new URL(pageUrl).origin; } catch (e) {}
+  return { url: `${base}/.netlify/images?url=${encodeURIComponent(image)}&w=${w}&h=${h}&fit=cover&fm=jpg&q=78`, w, h };
 }

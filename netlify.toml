@@ -1,0 +1,4 @@
+# Permite que el Image CDN de Netlify achique las fotos y logos de Supabase
+# (se usan en la vista previa de los enlaces que se comparten por WhatsApp).
+[images]
+  remote_images = ["https://bwbytdevgxywwzglyiri\\.supabase\\.co/storage/v1/object/public/.*"]
