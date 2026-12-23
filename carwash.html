@@ -63,7 +63,7 @@
   .cat-btn.active{border-color:var(--cyan); background:var(--cyan-dim); color:var(--cyan);}
 
   .services-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; margin-top:28px;}
-  .svc-card{
+  .svc-card{position:relative; 
     background:var(--surface); border:1px solid var(--line); border-radius:20px; overflow:hidden;
     display:flex; flex-direction:column; transition:border-color .2s ease, transform .2s ease;
   }
@@ -200,6 +200,7 @@
   <div class="modal-box" id="modal-box"></div>
 </div>
 
+<script src="/zenda-oferta.js"></script>
 <script>
   // URL y llave pública: las entrega Netlify según el despliegue
   // (producción en zendaapp.app, Supabase de pruebas en las vistas previas).
@@ -509,6 +510,7 @@
   let CATEGORIA_ELEGIDA = null;
   let SERVICIOS = [];
   let COMPANY = null;
+  let OFERTAS_CW = [];
 
   async function cargar(){
     aplicarTraduccionesEstaticas();
@@ -527,6 +529,8 @@
       }
       SERVICIOS = services;
       COMPANY = services[0].companies;
+      // Ofertas del negocio (solo se muestran; el precio final lo calcula el servidor)
+      ZO.cargar(api, COMPANY.id, 'carwash').then(function(l){ OFERTAS_CW = l; if(l.length && CATEGORIA_ELEGIDA) renderServicios(); });
 
       document.title = `${COMPANY.carwash_business_name} — Carwash | Zenda`;
       document.getElementById('company-name').textContent = COMPANY.carwash_business_name;
@@ -587,6 +591,9 @@
   }
 
   function renderServicios(){
+    let banCW = document.getElementById('zo-banner-cw');
+    if(!banCW){ banCW = document.createElement('div'); banCW.id = 'zo-banner-cw'; const g0 = document.getElementById('services-grid'); g0.parentNode.insertBefore(banCW, g0); }
+    banCW.innerHTML = ZO.banner(ZO.para(OFERTAS_CW, null), currentLang);
     const como = document.getElementById('como-funciona');
     if(como) como.innerHTML = t('comoFunciona', escapeHtml((COMPANY && COMPANY.carwash_business_name) || ''), escapeHtml(textoDepositoCW()));
     const grid = document.getElementById('services-grid');
@@ -596,12 +603,14 @@
     grid.innerHTML = ordenados.map(s => {
       const a = s.atributos_json || {};
       const precio = a.categorias_precio ? a.categorias_precio[CATEGORIA_ELEGIDA] : null;
+      const ofS = ZO.para(OFERTAS_CW, s.id);
       // Foto del servicio solo si el proveedor subió una; si no, la tarjeta empieza con el nombre.
       const foto = /^https:\/\//.test(a.foto_url || '') ? a.foto_url : '';
       return `
         <div class="svc-card">
-          ${foto ? `<div class="svc-photo"><img src="${escapeHtml(foto)}" alt="${escapeHtml(s.nombre)}" loading="lazy" onerror="this.parentNode.remove()"></div>` : ''}
+          ${foto ? `<div class="svc-photo" style="position:relative">${ZO.badge(ofS)}<img src="${escapeHtml(foto)}" alt="${escapeHtml(s.nombre)}" loading="lazy" onerror="this.parentNode.remove()"></div>` : ''}
           <div class="svc-body">
+            ${foto ? '' : ZO.badgeInline(ofS)}
             <h3>${escapeHtml(s.nombre)}</h3>
             <div class="svc-sub">${escapeHtml(a.subtitulo || '')}</div>
             <div class="svc-time">
@@ -610,8 +619,8 @@
             </div>
             <div class="svc-desc">${escapeHtml(a.descripcion || '')}</div>
             ${precio ? `
-              <div class="svc-price">$${precio}</div>
-              <button class="svc-btn" onclick="abrirReserva('${s.id}')">${t('elegirDiaHora', precio)}</button>
+              <div class="svc-price">${ZO.html(Number(precio), ofS)}</div>
+              <button class="svc-btn" onclick="abrirReserva('${s.id}')">${t('elegirDiaHora', ZO.dinero(ZO.precio(Number(precio), ofS)).slice(1))}</button>
             ` : `<div class="svc-unavailable">${t('notAvailable')}</div>`}
           </div>
         </div>
@@ -834,7 +843,7 @@
 
       <div class="summary-box">
         <div class="lbl">${escapeHtml(catLabel)}</div>
-        <div class="amt">$${precio}</div>
+        <div class="amt">${ZO.html(Number(precio), ZO.para(OFERTAS_CW, s.id))}</div>
         <div class="det">${escapeHtml(s.nombre)} · ${escapeHtml(a.tiempo_estimado || '')}</div>
       </div>
 
@@ -934,6 +943,7 @@
           direccion: `${bookingState.direccion} (${bookingState.zip})`,
           zip: bookingState.zip,
           precio_total: precio,
+          categoria: CATEGORIA_ELEGIDA,
           duracion_min: a.duracion_min || 90,
           notas: `${catLabel} · Reserva desde la web`,
           nombre: bookingState.nombre,
@@ -960,7 +970,7 @@
       }
 
       guardarClienteZ(bookingState);
-      mostrarConfirmacionCW(precio);
+      mostrarConfirmacionCW(ZO.precio(Number(precio) || 0, ZO.para(OFERTAS_CW, s.id)));
     }catch(e){
       errBox.innerHTML = `<div class="form-error">${t('errGenerico')}</div>`;
       btn.disabled = false;

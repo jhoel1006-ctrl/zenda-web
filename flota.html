@@ -42,7 +42,7 @@
 
   main{max-width:1200px; margin:0 auto; padding:2vw 6vw 8vw;}
   .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:20px; margin-top:30px;}
-  .card{
+  .card{position:relative; 
     background:var(--surface); border:1px solid var(--line); border-radius:20px;
     overflow:hidden; transition:transform .2s ease, border-color .2s ease;
   }
@@ -103,6 +103,7 @@
   <div id="grid" class="grid"></div>
 </main>
 
+<script src="/zenda-oferta.js"></script>
 <script>
   // URL y llave pública: las entrega Netlify según el despliegue
   // (producción en zendaapp.app, Supabase de pruebas en las vistas previas).
@@ -196,6 +197,7 @@
   // Vuelve a pintar la pantalla completa usando los últimos datos cargados
   // (LAST_STATE/LAST_BOATS/LAST_COMPANY) y el idioma actual — sin volver
   // a consultar Supabase. Así el botón ES/EN es instantáneo.
+  let OFERTAS_FLOTA = [];
   function renderPage(){
     document.getElementById('loading').textContent = t('loading');
     document.getElementById('error').textContent = t('error');
@@ -238,6 +240,9 @@
 
     document.getElementById('empty').style.display = 'none';
     const boats = LAST_BOATS;
+    let banF = document.getElementById('zo-banner-flota');
+    if(!banF){ banF = document.createElement('div'); banF.id = 'zo-banner-flota'; const g = document.getElementById('grid'); g.parentNode.insertBefore(banF, g); }
+    banF.innerHTML = ZO.banner(ZO.para(OFERTAS_FLOTA.filter(o => !o.service_id), null), currentLang);
     document.getElementById('company-count').textContent = boats.length === 1 ? t('countOne') : t('countMany', boats.length);
 
     const grid = document.getElementById('grid');
@@ -249,6 +254,7 @@
       const boatSlug = b.slug || b.id;
       return `
         <a class="card" href="/bote/${encodeURIComponent(boatSlug)}">
+          ${ZO.badge(ZO.para(OFERTAS_FLOTA, b.id))}
           ${foto
             ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(nombreBote)}">`
             : `<div class="ph"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.8"><circle cx="12" cy="5" r="2"/><line x1="12" y1="7" x2="12" y2="21"/><path d="M5 12a7 7 0 0 0 7 9 7 7 0 0 0 7-9"/></svg></div>`
@@ -257,7 +263,7 @@
             <h3>${escapeHtml(nombreBote)}</h3>
             ${marcaModelo ? `<div class="meta">${escapeHtml(marcaModelo)}</div>` : ''}
             <div class="meta">${Number(a.capacidad) ? Number(a.capacidad) + ' ' + t('personas') : ''}</div>
-            <div class="price">$${Number(b.precio_base) || 0}<span>${t('hora')}</span></div>
+            <div class="price">${ZO.html(Number(b.precio_base) || 0, ZO.para(OFERTAS_FLOTA, b.id))}<span>${t('hora')}</span></div>
             <div class="cta">${t('cta')}</div>
           </div>
         </a>
@@ -298,6 +304,8 @@
       LAST_BOATS = boats;
       LAST_COMPANY = boats[0].companies;
       renderPage();
+      // Ofertas del negocio: etiqueta "−X%" en cada yate con descuento y precio tachado.
+      ZO.cargar(api, LAST_COMPANY && LAST_COMPANY.id, 'yacht').then(function(l){ OFERTAS_FLOTA = l; if(l.length) renderPage(); });
     }catch(e){
       LAST_STATE = 'error';
       renderPage();

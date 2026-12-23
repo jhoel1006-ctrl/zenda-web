@@ -95,6 +95,19 @@ exports.handler = async (event) => {
     const provs = Array.from(new Set(servicios.map(s => s.provider_id).filter(id => UUID.test(id))));
     const conds = provs.length ? await sb(`conductors?id=in.(${provs.join(',')})&select=id,verification_status`) : [];
     const verificado = {}; conds.forEach(c => { verificado[c.id] = c.verification_status === 'verificado' || c.verification_status === 'verified'; });
+    // Ofertas vigentes del rubro (si la tabla aún no existe, no hay ofertas)
+    let ofertas = [];
+    try { ofertas = await sb(`offers?rubro=eq.${tipo}&activo=eq.true&hasta=gte.${hoyISO}&select=company_id,service_id,porcentaje,hasta`); } catch (e) { ofertas = []; }
+    const ofertaDe = (companyId, serviceId) => {
+      let mejor = null;
+      (ofertas || []).forEach(o => {
+        if (o.company_id !== companyId || (o.service_id && o.service_id !== serviceId)) return;
+        if (!(o.porcentaje >= 1 && o.porcentaje <= 50)) return;
+        if (!mejor || o.porcentaje > mejor.porcentaje) mejor = { porcentaje: o.porcentaje, hasta: o.hasta };
+      });
+      return mejor;
+    };
+    const conDescuento = (precio, of) => (precio > 0 && of) ? Math.round(precio * (100 - of.porcentaje)) / 100 : precio;
     const ahora = Date.now();
     const porServicio = {};
     reservas.forEach(r => { (porServicio[r.service_id] = porServicio[r.service_id] || []).push(r); });
@@ -116,12 +129,14 @@ exports.handler = async (event) => {
         if (fecha && !libreDia(fecha)) return;
         const fotos = Array.isArray(a.fotos) ? a.fotos : [];
         const k = contar(lista);
+        const ofY = ofertaDe(s.company_id, s.id);
+        const desdeY = precioDesde(s, rubro);
         const p = puntaje({ ...k, logo: c.yacht_logo_url, descripcion: c.yacht_description || a.descripcion, fotos: fotos.length >= 3, verificado: verificado[s.provider_id], prontoLibre: libreDia(hoyISO) || libreDia(manana), creado: c.created_at || s.created_at, hoyISO });
         items.push({
           id: s.id, url: '/bote/' + encodeURIComponent(s.slug) + (fecha ? '?fecha=' + fecha + '&turno=manana' : ''),
           nombre: a.nombre_bote || s.nombre, empresa: c.yacht_business_name || '', logo: c.yacht_logo_url || '',
           foto: fotos[0] || '', fotos: fotos.length, detalle: [a.marca_modelo, a.capacidad ? a.capacidad + ' personas' : '', a.marina].filter(Boolean),
-          capacidad: Number(a.capacidad) || null, marina: a.marina || '', precio: precioDesde(s, rubro), unidad: 'hora',
+          capacidad: Number(a.capacidad) || null, marina: a.marina || '', precio: conDescuento(desdeY, ofY), precio_original: ofY ? desdeY : null, oferta: ofY, unidad: 'hora',
           verificado: !!verificado[s.provider_id], nuevo: p.nuevo, libreHoy: libreDia(hoyISO), puntaje: p.total, _r: rotacion(s.id, hoyISO)
         });
       });
@@ -133,6 +148,9 @@ exports.handler = async (event) => {
         if (zip && q.vista !== 'zonas' && zonas.length && !zonas.includes(zip)) return;
         const precios = svcs.map(s => precioDesde(s, rubro, opcion)).filter(v => v > 0);
         if (opcion && !precios.length) return;
+        const ofertasSvc = svcs.map(s => ({ of: ofertaDe(c.id, s.id), precio: precioDesde(s, rubro, opcion) })).filter(x => x.precio > 0);
+        const ofE = ofertasSvc.reduce((m, x) => (x.of && (!m || x.of.porcentaje > m.porcentaje)) ? x.of : m, null);
+        const preciosFinales = ofertasSvc.map(x => conDescuento(x.precio, x.of));
         const lista = svcs.flatMap(s => porServicio[s.id] || []);
         const ocup = ocupadasDe(lista);
         if (fecha && !tieneEspacio(svcs, ocup, fecha)) return;
@@ -145,7 +163,7 @@ exports.handler = async (event) => {
           id: c.id, url: '/' + rubro + '/' + encodeURIComponent(c[pre + 'slug']) + (params.toString() ? '?' + params : ''),
           nombre: c[pre + 'business_name'] || '', logo: c[pre + 'logo_url'] || '', descripcion: c[pre + 'description'] || '',
           servicios: svcs.map(s => s.nombre).filter(Boolean).slice(0, 4), zonas: zonas.slice(0, 6), zonasTotal: zonas.length,
-          precio: precios.length ? Math.min(...precios) : null, verificado: !!p && !!(verificado[c.owner_conductor_id] || svcs.some(s => verificado[s.provider_id])),
+          precio: preciosFinales.length ? Math.min(...preciosFinales) : null, precio_original: ofE && precios.length ? Math.min(...precios) : null, oferta: ofE, verificado: !!p && !!(verificado[c.owner_conductor_id] || svcs.some(s => verificado[s.provider_id])),
           nuevo: p.nuevo, libreHoy: tieneEspacio(svcs, ocup, hoyISO), puntaje: p.total, _r: rotacion(c.id, hoyISO), _zonasTodas: zonas
         });
       });

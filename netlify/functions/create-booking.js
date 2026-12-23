@@ -7,14 +7,20 @@
 //   - leer el push_token del proveedor y avisarle
 //
 // POST /.netlify/functions/create-booking
-// { service_id, fecha_hora, precio_total, duracion_min?, direccion?, notas,
-//   nombre, telefono, email }
+// { service_id, fecha_hora, direccion?, zip?, notas, nombre, telefono, email,
+//   y lo que eligió el cliente: opcion/horas (yate), categoria (car wash),
+//   tamano/addons/habitaciones_extra (limpieza) }
+//
+// El PRECIO y la DURACIÓN los calcula el servidor con la configuración guardada
+// del negocio (netlify/lib/precios.js), y ahí mismo se aplica la oferta vigente.
+// Lo que mande el navegador como precio_total se ignora.
 //
 // El navegador solo decide los campos de la solicitud; el servidor fuerza
 // status = 'Pendiente', toma la marina del propio yate y comprueba que el
 // servicio exista, esté activo y que ese horario no esté ya tomado.
 
 // Producción o pruebas según el contexto de Netlify (nunca escrita aquí).
+const { precioReserva, ofertaVigente, aplicarOferta } = require('../lib/precios');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,17 +120,12 @@ exports.handler = async (event) => {
   const email = texto(d.email, 150);
   const notas = texto(d.notas, 300);
   const direccion = texto(d.direccion, 200);
-  const sinPrecio = d.precio_total === undefined || d.precio_total === null || d.precio_total === '';
-  const precio = sinPrecio ? null : Number(d.precio_total);
-  const duracion = d.duracion_min === undefined || d.duracion_min === null ? null : Math.round(Number(d.duracion_min));
   const fecha = new Date(d.fecha_hora);
 
   if (!UUID.test(serviceId)) return json(400, { error: 'Servicio inválido' });
   if (!nombre) return json(400, { error: 'Falta el nombre' });
   if (telefono.replace(/[^0-9]/g, '').length < 7) return json(400, { error: 'Teléfono inválido: escribe al menos 7 dígitos' });
   if (!EMAIL.test(email)) return json(400, { error: 'Correo inválido' });
-  if (precio !== null && (!isFinite(precio) || precio < 0 || precio > 100000)) return json(400, { error: 'Precio inválido' });
-  if (duracion !== null && (!isFinite(duracion) || duracion < 0 || duracion > 1440)) return json(400, { error: 'Duración inválida' });
   if (isNaN(fecha.getTime())) return json(400, { error: 'Fecha inválida' });
   const ahora = Date.now();
   if (fecha.getTime() < ahora - 3600000 || fecha.getTime() > ahora + 2 * 365 * 86400000) {
@@ -132,9 +133,16 @@ exports.handler = async (event) => {
   }
 
   try {
-    const servicios = await sb(`services?id=eq.${serviceId}&activo=eq.true&select=id,type,nombre,company_id,provider_id,atributos_json`);
+    const servicios = await sb(`services?id=eq.${serviceId}&activo=eq.true&select=id,type,nombre,precio_base,company_id,provider_id,atributos_json`);
     const s = servicios && servicios[0];
     if (!s) return json(404, { error: 'Servicio no disponible' });
+
+    // Precio real (nunca el del navegador) y oferta vigente del negocio.
+    const calc = precioReserva(s, d, fecha);
+    if (calc.error) return json(400, { error: calc.error });
+    const oferta = await ofertaVigente(sb, s);
+    const precio = aplicarOferta(calc.precio, oferta);
+    const duracion = calc.duracion;
 
     const fechaIso = fecha.toISOString();
     const tomado = await sb(`service_bookings?service_id=eq.${serviceId}&fecha_hora=eq.${encodeURIComponent(fechaIso)}&status=in.(Pendiente,Confirmado,Bloqueado)&select=id&limit=1`);
@@ -160,6 +168,7 @@ exports.handler = async (event) => {
     }
     const clientId = esYate && s.company_id ? await buscarOCrearCliente(s.company_id, nombre, telefono, email) : null;
 
+    const notasFinal = [calc.detalle, oferta ? `Oferta ${oferta.porcentaje}% (antes $${calc.precio.toFixed(2)})` : '', 'Reserva desde la web'].filter(Boolean).join(' · ').slice(0, 300);
     const fila = {
       service_id: s.id,
       client_id: clientId,
@@ -167,26 +176,26 @@ exports.handler = async (event) => {
       status: 'Pendiente',
       direccion_o_marina: esYate ? (attrs.marina || '') : direccionFinal,
       precio_total: precio,
-      notas,
+      notas: notasFinal,
       guest_name: nombre,
       guest_phone: telefono,
       guest_email: email
     };
-    if (duracion !== null) fila.duracion_min = duracion;
+    if (duracion) fila.duracion_min = duracion;
 
     const creada = await sb('service_bookings', { method: 'POST', body: fila });
     const id = creada && creada[0] && creada[0].id;
     console.log('reserva-creada', JSON.stringify({ id, service_id: s.id, tipo: s.type, provider_id: s.provider_id }));
 
     const nombreServicio = attrs.nombre_bote || s.nombre || '';
-    const detalle = notas.replace(/\s*·\s*Reserva desde la web\s*$/, '');
+    const detalle = notasFinal.replace(/\s*·\s*Reserva desde la web\s*$/, '');
     await avisarProveedor(
       s.provider_id,
       TITULOS[s.type] || 'Nueva Reserva (Web)',
-      [nombreServicio, detalle, precio !== null ? '$' + precio.toFixed(2) : '', nombre].filter(Boolean).join(' · ')
+      [nombreServicio, detalle, '$' + Math.round(precio), nombre].filter(Boolean).join(' · ')
     );
 
-    return json(200, { ok: true, id: id || null });
+    return json(200, { ok: true, id: id || null, precio_total: precio, precio_original: calc.precio, oferta: oferta || null });
   } catch (e) {
     console.log('create-booking error:', e && e.message);
     return json(500, { error: 'No se pudo crear la reserva' });

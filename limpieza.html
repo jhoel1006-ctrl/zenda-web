@@ -46,7 +46,7 @@
   .section-title:first-child{margin-top:0;}
 
   .size-grid{display:flex; flex-direction:column; gap:10px;}
-  .size-card{
+  .size-card{position:relative; 
     display:flex; align-items:center; justify-content:space-between; gap:14px;
     background:var(--surface); border:1px solid var(--line); border-radius:16px;
     padding:16px 18px; cursor:pointer; transition:border-color .15s ease;
@@ -229,6 +229,7 @@
   <div class="modal-box" id="modal-box"></div>
 </div>
 
+<script src="/zenda-oferta.js"></script>
 <script>
   // URL y llave pública: las entrega Netlify según el despliegue
   // (producción en zendaapp.app, Supabase de pruebas en las vistas previas).
@@ -445,6 +446,8 @@
 
   let SERVICIO = null;
   let COMPANY = null;
+  let OFERTAS_LP = [];
+  const ofertaLP = () => ZO.para(OFERTAS_LP, SERVICIO && SERVICIO.id);
   // ===== Cobertura por ZIP (igual que Car Wash): se pide al abrir el enlace =====
   let ZIP_ELEGIDO = '';
   function zipCubierto(zip){
@@ -522,6 +525,8 @@
       }
       SERVICIO = services[0];
       COMPANY = SERVICIO.companies;
+      // Ofertas del negocio (solo se muestran; el precio final lo calcula el servidor)
+      ZO.cargar(api, COMPANY.id, 'cleaning').then(function(l){ OFERTAS_LP = l; if(l.length){ renderTamanos(); actualizarResumenPagina(); } });
 
       document.title = COMPANY.limpieza_business_name + ' — Limpieza | Zenda';
       document.getElementById('company-name').textContent = COMPANY.limpieza_business_name;
@@ -562,6 +567,9 @@
 
   function renderTamanos(){
     const a = SERVICIO.atributos_json || {};
+    let banLP = document.getElementById('zo-banner-lp');
+    if(!banLP){ banLP = document.createElement('div'); banLP.id = 'zo-banner-lp'; const g0 = document.getElementById('size-grid'); g0.parentNode.insertBefore(banLP, g0); }
+    banLP.innerHTML = ZO.banner(ofertaLP(), currentLang);
     const activos = a.tamanos_activos || [];
     const grid = document.getElementById('size-grid');
     grid.innerHTML = TAMANOS_LIMPIEZA.filter(function(tm){ return activos.indexOf(tm.key) !== -1; }).map(function(tm){
@@ -579,7 +587,7 @@
               (horas ? '<div class="size-time">~' + horas + 'h</div>' : '') +
             '</div>' +
           '</div>' +
-          '<div class="size-price">$' + (precio != null ? precio : '-') + '</div>' +
+          '<div class="size-price">' + (precio != null ? ZO.html(Number(precio), ofertaLP()) : '$-') + '</div>' +
         '</div>';
     }).join('');
   }
@@ -653,7 +661,7 @@
 
   function actualizarResumenPagina(){
     const r = calcularTotalYDuracion();
-    document.getElementById('summary-amt').textContent = '$' + r.total.toFixed(2);
+    document.getElementById('summary-amt').innerHTML = ZO.html(r.total, ofertaLP());
     document.getElementById('btn-reservar').disabled = !TAMANO_ELEGIDO;
   }
 
@@ -909,7 +917,7 @@
       '<input class="text-input" id="input-email" type="email" placeholder="tucorreo@ejemplo.com">' +
       '<div class="summary-box">' +
         '<div class="lbl">' + escapeHtml(tamanoLabel) + (addonsLabel ? ' + ' + escapeHtml(addonsLabel) : '') + '</div>' +
-        '<div class="amt">$' + r.total.toFixed(2) + '</div>' +
+        '<div class="amt">' + ZO.html(r.total, ofertaLP()) + '</div>' +
         '<div class="det">~' + (Math.round(r.duracion/60*10)/10) + 'h</div>' +
       '</div>' +
       '<div id="form-error"></div>' +
@@ -1016,6 +1024,9 @@
           direccion: bookingState.direccion + ' (' + bookingState.zip + ')',
           zip: bookingState.zip,
           precio_total: r.total,
+          tamano: TAMANO_ELEGIDO,
+          addons: Array.from(ADDONS_ELEGIDOS),
+          habitaciones_extra: HABITACIONES_EXTRA,
           duracion_min: r.duracion,
           notas: tamanoLabel + (addonsLabel ? ' + ' + addonsLabel : '') + ' · Reserva desde la web',
           nombre: bookingState.nombre,
@@ -1042,7 +1053,7 @@
       }
 
       guardarClienteZ(bookingState);
-      mostrarConfirmacionLP(r.total);
+      mostrarConfirmacionLP(ZO.precio(r.total, ofertaLP()));
     }catch(e){
       errBox.innerHTML = '<div class="form-error">' + t('errGenerico') + '</div>';
       btn.disabled = false;

@@ -309,6 +309,7 @@
   </div>
 </div>
 
+<script src="/zenda-oferta.js"></script>
 <script>
   // URL y llave pública: las entrega Netlify según el despliegue
   // (producción en zendaapp.app, Supabase de pruebas en las vistas previas).
@@ -667,8 +668,15 @@
       window.ZENDA_BOAT = b;
       window.ZENDA_ATTR = a;
       window.ZENDA_NOMBRE_BOTE = nombreBote;
+      window.ZENDA_OFERTA = null;
 
       renderizarDatosYate();
+      // Oferta vigente del negocio para este yate: etiqueta en la foto, franja y precios tachados.
+      ZO.cargar(api, b.company_id, 'yacht').then(function(lista){
+        window.ZENDA_OFERTA = ZO.para(lista, b.id);
+        if(!window.ZENDA_OFERTA) return;
+        pintarOfertaYate(); renderizarDatosYate(); if(document.getElementById('precio-total')) actualizarResumen();
+      });
 
       // Mostrar la página de inmediato — no hace falta esperar el teléfono del proveedor para eso
       document.getElementById('loading').style.display = 'none';
@@ -697,6 +705,18 @@
 
   // Pinta título de la página, medidas, marina/tipo/capitán, precio y depósito
   // según el idioma actual. Se llama al cargar y de nuevo si cambia el idioma.
+  function pintarOfertaYate(){
+    const of = window.ZENDA_OFERTA;
+    const gal = document.querySelector('.gallery');
+    if(gal && of){
+      gal.style.position = gal.style.position || 'relative';
+      const prev = document.getElementById('zo-badge-yate'); if(prev) prev.remove();
+      gal.insertAdjacentHTML('beforeend', ZO.badge(of).replace('<div ', '<div id="zo-badge-yate" '));
+    }
+    let ban = document.getElementById('zo-banner-yate');
+    if(!ban){ ban = document.createElement('div'); ban.id = 'zo-banner-yate'; const pb = document.getElementById('price-big'); if(pb) pb.parentNode.insertBefore(ban, pb); }
+    ban.innerHTML = ZO.banner(of, currentLang);
+  }
   function renderizarDatosYate(){
     const b = window.ZENDA_BOAT;
     const a = window.ZENDA_ATTR;
@@ -713,7 +733,8 @@
       : t('capitanNoIncluido');
 
     const precioHoy = precioHoraDia(new Date());
-    document.getElementById('price-big').innerHTML = `$${precioHoy}<span> /${currentLang === 'es' ? 'hora' : 'hour'}</span>`;
+    document.getElementById('price-big').innerHTML = `${ZO.html(precioHoy, window.ZENDA_OFERTA)}<span> /${currentLang === 'es' ? 'hora' : 'hour'}</span>`;
+    if(window.ZENDA_OFERTA) pintarOfertaYate();
     if(a.precio_fin_semana){
       document.getElementById('price-weekend').style.display = 'block';
       document.getElementById('price-weekend').textContent = t('finSemana', a.precio_fin_semana);
@@ -734,7 +755,7 @@
           const extra = [];
           if(p.precio_fin_semana) extra.push((es ? 'fin de semana' : 'weekend') + ' $' + p.precio_fin_semana);
           if(p.precio_festivo) extra.push((es ? 'festivo' : 'holiday') + ' $' + p.precio_festivo);
-          return '<div><b>' + p.horas + (es ? ' horas' : ' hours') + '</b> · $' + p.precio + (extra.length ? ' <span style="color:var(--gold); font-size:12px;">(' + extra.join(' · ') + ')</span>' : '') + '</div>';
+          return '<div><b>' + p.horas + (es ? ' horas' : ' hours') + '</b> · ' + ZO.html(Number(p.precio) || 0, window.ZENDA_OFERTA) + (extra.length ? ' <span style="color:var(--gold); font-size:12px;">(' + extra.join(' · ') + ')</span>' : '') + '</div>';
         }).join('');
     } else {
       listaEl.innerHTML = '';
@@ -1085,7 +1106,7 @@
 
   function actualizarResumen(){
     const total = calcularPrecioWeb();
-    document.getElementById('precio-total').textContent = `$${total.toFixed(2)}`;
+    document.getElementById('precio-total').innerHTML = ZO.html(total, window.ZENDA_OFERTA);
     if(bookingState.fecha){
       const fechaStr = bookingState.fecha.toLocaleDateString(t('locale'), {weekday:'long', month:'long', day:'numeric'});
       const pk = paqueteElegido();
@@ -1132,6 +1153,8 @@
           service_id: window.ZENDA_BOAT.id,
           fecha_hora: fechaCompleta.toISOString(),
           precio_total: total,
+          opcion: bookingState.opcion || 'hora',
+          horas: bookingState.horas,
           notas: `${paqueteElegido() ? 'Paquete ' + bookingState.horas + ' horas' : bookingState.horas + ' horas'}${tipoDiaWeb(bookingState.fecha) === 'festivo' ? ' (festivo)' : ''} · Reserva desde la web`,
           nombre: bookingState.nombre,
           telefono: bookingState.telefono,
@@ -1176,7 +1199,7 @@
     ` : '';
     let depositoHtml = '';
     if(a.deposito){
-      const restante = (total - a.deposito).toFixed(2);
+      const restante = (ZO.precio(total, window.ZENDA_OFERTA) - a.deposito).toFixed(2);
       const textoDeposito = currentLang === 'es'
         ? `Depósito de <b>$${a.deposito}</b> para confirmar tu lugar. El resto ($${restante}) se paga con Zelle al abordar.`
         : `A <b>$${a.deposito}</b> deposit is required to confirm your spot. The rest ($${restante}) is paid via Zelle when boarding.`;

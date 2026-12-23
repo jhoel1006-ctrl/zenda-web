@@ -10,6 +10,7 @@
 //      reserva anterior. El precio, la duración, la cobertura del ZIP y el horario libre
 //      los decide el servidor, nunca el navegador.
 
+const { precioReserva, ofertaVigente, aplicarOferta } = require('../lib/precios');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,17 +76,12 @@ async function preparar(q) {
   const pre = svc.type === 'carwash' ? 'carwash_' : 'limpieza_';
 
   // Precio, duración y detalle: siempre de la configuración del negocio.
-  let precio = 0, duracion = 0, detalle = '';
-  if (svc.type === 'cleaning') {
-    const tam = String(q.tam || '');
-    if (!TAMANOS[tam] || !(a.tamanos_activos || []).includes(tam)) return { status: 400, error: 'Tamaño no disponible' };
-    precio = Number((a.tamanos_precio || {})[tam]) || 0; duracion = Number((a.tamanos_duracion || {})[tam]) || 120; detalle = TAMANOS[tam];
-  } else {
-    const cat = String(q.cat || '');
-    if (!CATEGORIAS[cat] || !(a.categorias_activas || Object.keys(CATEGORIAS)).includes(cat)) return { status: 400, error: 'Tipo de vehículo no disponible' };
-    precio = Number((a.categorias_precio || {})[cat]) || 0; duracion = Number(a.duracion_min) || 90; detalle = CATEGORIAS[cat];
-  }
-  if (!(precio > 0)) return { status: 400, error: 'Ese servicio no tiene precio' };
+  // (mismo cálculo que create-booking, con la oferta vigente aplicada)
+  const calc = precioReserva(svc, svc.type === 'cleaning' ? { tamano: String(q.tam || '') } : { categoria: String(q.cat || '') }, new Date());
+  if (calc.error) return { status: 400, error: calc.error };
+  const oferta = await ofertaVigente(sb, svc);
+  const precio = aplicarOferta(calc.precio, oferta);
+  const duracion = calc.duracion, detalle = calc.detalle;
 
   // Cobertura: el ZIP de la dirección del cliente debe estar en la zona del negocio.
   const zip = zipDe(prev.direccion_o_marina);
@@ -98,7 +94,7 @@ async function preparar(q) {
   const base = {
     negocio: { nombre: comp[pre + 'business_name'] || '', logo: comp[pre + 'logo_url'] || '', slug: comp[pre + 'slug'] || '' },
     rubro: svc.type === 'carwash' ? 'carwash' : 'limpieza',
-    servicio: { nombre: svc.nombre || '', detalle }, precio, duracion_min: duracion, fecha_hora: inicio.toISOString(),
+    servicio: { nombre: svc.nombre || '', detalle }, precio, precio_original: calc.precio, oferta: oferta || null, duracion_min: duracion, fecha_hora: inicio.toISOString(),
     cliente: { nombre: prev.guest_name, direccion: String(prev.direccion_o_marina || '').replace(/\s*\(\d{5}\)\s*$/, ''), zip, telefono: recortarTel(prev.guest_phone), correo: recortarCorreo(prev.guest_email) },
     deposito: { tipo: comp[pre + 'deposit_type'] || 'none', valor: Number(comp[pre + 'deposit_value']) || 0, enlace_pago: comp[pre + 'stripe_link'] || '' },
   };
@@ -121,7 +117,7 @@ async function preparar(q) {
   const fila = {
     service_id: svc.id, client_id: prev.client_id || null, fecha_hora: inicio.toISOString(), status: 'Pendiente',
     direccion_o_marina: prev.direccion_o_marina, precio_total: precio, duracion_min: duracion,
-    notas: detalle + ' · Reserva rápida desde tu enlace',
+    notas: [detalle, oferta ? `Oferta ${oferta.porcentaje}% (antes $${calc.precio.toFixed(2)})` : '', 'Reserva rápida desde tu enlace'].filter(Boolean).join(' · '),
     visto_por_proveedor: false,
     guest_name: prev.guest_name, guest_phone: prev.guest_phone, guest_email: prev.guest_email
   };

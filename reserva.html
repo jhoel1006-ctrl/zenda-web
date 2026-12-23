@@ -105,7 +105,7 @@
     let html = cab + '<h1 class="hola">' + esc(t('hola', V.cliente.nombre)) + '</h1><p class="sub">' + t('sub') + '</p>' +
       '<div class="card">' +
         '<div class="serv">' + esc(V.servicio.nombre) + '</div><div class="det">' + esc(V.servicio.detalle) + '</div>' +
-        '<div class="cuando"><div><div class="dia">' + esc(dia.charAt(0).toUpperCase() + dia.slice(1)) + '</div><div class="hora">' + esc(hora) + ' · ' + t('dura', Math.round(V.duracion_min / 6) / 10) + '</div></div><div class="precio">$' + Number(V.precio).toFixed(0) + '</div></div>' +
+        '<div class="cuando"><div><div class="dia">' + esc(dia.charAt(0).toUpperCase() + dia.slice(1)) + '</div><div class="hora">' + esc(hora) + ' · ' + t('dura', Math.round(V.duracion_min / 6) / 10) + '</div></div><div class="precio">' + (V.oferta && V.precio_original > V.precio ? '<span style="text-decoration:line-through;opacity:.55;font-size:.6em;font-weight:500;margin-right:6px">$' + Number(V.precio_original).toFixed(0) + '</span>' : '') + '$' + Number(V.precio).toFixed(0) + (V.oferta ? '<div style="font-size:12px;color:#00C2B5;font-weight:800">' + (lang === 'en' ? 'Offer −' : 'Oferta −') + Number(V.oferta.porcentaje) + '%</div>' : '') + '</div></div>' +
         '<div class="para"><div class="etq">' + t('para') + '</div><div class="nom">' + esc(V.cliente.nombre) + '</div>' +
           (V.cliente.direccion ? '<div class="lin">' + esc(V.cliente.direccion) + (V.cliente.zip ? ' (' + esc(V.cliente.zip) + ')' : '') + '</div>' : '') +
           (V.cliente.telefono ? '<div class="lin">' + esc(V.cliente.telefono) + (V.cliente.correo ? ' · ' + esc(V.cliente.correo) : '') + '</div>' : '') +
